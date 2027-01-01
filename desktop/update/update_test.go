@@ -281,3 +281,32 @@ func TestInApplications(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenURL(t *testing.T) {
+	var opened []string
+	svc := &Service{OpenURL: func(u string) { opened = append(opened, u) }}
+	call := func(method, body string) int {
+		w := httptest.NewRecorder()
+		svc.ServeHTTP(w, httptest.NewRequest(method, "/app/open", strings.NewReader(body)))
+		return w.Code
+	}
+	const good = "https://example.com/a?b=c&d=%20e#f"
+	if code := call("POST", `{"url":"`+good+`"}`); code != 204 || len(opened) != 1 || opened[0] != good {
+		t.Fatalf("want 204 and the address unchanged, got %d %v", code, opened)
+	}
+	for _, bad := range []string{
+		`{"url":"file:///etc/passwd"}`, `{"url":"javascript:alert(1)"}`, `{"url":"https://"}`, `{"url":"-a Calculator"}`,
+		`{"url":"/Applications"}`, `{"url":"x-apple.systempreferences:"}`, `{"url":""}`, `{}`, ``, `not json`,
+		`{"url":"https://example.com/` + strings.Repeat("a", 70_000) + `"}`,
+	} {
+		if code := call("POST", bad); code != 400 {
+			t.Errorf("%.60s: want 400, got %d", bad, code)
+		}
+	}
+	if code := call("GET", ""); code != 404 {
+		t.Errorf("GET: want 404, got %d", code)
+	}
+	if len(opened) != 1 {
+		t.Errorf("nothing else may open, got %v", opened[1:])
+	}
+}
