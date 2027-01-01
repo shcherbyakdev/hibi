@@ -25,6 +25,10 @@ local or not https, or if Supabase is local.
 
 - **Migrations:** `ALLOW_REMOTE_DB=1 DATABASE_URL=$PROD_DATABASE_URL npx drizzle-kit migrate`
   (`PROD_DATABASE_URL` lives in the gitignored `.env.production.local`).
+  Run them **before** merging a change that needs them: `main` deploys by
+  itself, and an app that writes columns the database doesn't have gets its
+  edits refused and reverted on the device. Then merge, then release the
+  desktop app. (Migrations 0014 and 0015, the goal plan, are the latest.)
 - **Auth settings:** `supabase config push --project-ref sovcaiebdyrdxxcflets`
   applies `config.toml` with its `[remotes.production]` overrides. Read the
   diff before answering yes.

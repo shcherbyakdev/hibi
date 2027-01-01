@@ -139,10 +139,9 @@ Today   Wednesday, March 10
 
 FROM YOUR PLAN
 ○ Docker and the stats service
-    2. Backend, until Mar 14
+    2. Backend, until Mar 14   + Step
     Docker Get Started ↗
     ○ write the compose file
-    + Add a step for today
 ○ Read the textbook
     Reading, week 5 of 18, until Jun 13
 ○ System design, this week
@@ -156,11 +155,12 @@ PICK FOR TODAY   This week 2   Goals 5
 
 - Shows blocks with `starts_on ≤ day ≤ ends_on`, soonest end first.
 - Unfinished blocks and checkpoints stay after their end date, with a quiet
-  "ended Mar 7" and a **Push plan later** link.
+  "ended Mar 7". **Push plan later** is offered once per plan, on its first
+  late block.
 - A checkpoint shows from its date, with a diamond instead of a circle.
 - A ticked block stays, crossed out, until midnight, so a wrong tick is easy
   to undo.
-- "Add a step for today" makes a normal task for that day under the block.
+- "+ Step" makes a normal task for that day under the block.
 - Other days work too: open a future day to see what will be running.
 - Weekly habits come last; ticking one counts for the whole week.
 - To do leaves out steps already shown under their block. Pick for today
@@ -182,8 +182,10 @@ phase is drawn as a fork on the arrow. Parallel phases are wide bars
 underneath, spanning the main phases they overlap in time; weekly habits are
 thin bars below them. A card shows dates, name, result and one small square
 per block (done, running, skipped, late, upcoming) plus a diamond per
-checkpoint. Zoomed out, the result line hides and the text grows. Drag the
-background to pan, scroll or pinch to zoom, **Fit** to see everything.
+checkpoint. Zoomed out, the result line hides and the text grows. Drag or
+scroll to move, pinch or ⌘/Ctrl+scroll to zoom, **Fit** to see everything. It
+gives a little past its edges, and glides on after a flick. Where the whole
+plan would be too small to read, it opens on the current phase.
 
 **Timeline.** One row per phase, blocks as bars, checkpoints as diamonds, a
 line for today. "Whole plan" fits the width; "Week by week" shows titles.
@@ -191,7 +193,8 @@ Weekly habits are rows of week marks at the bottom.
 
 **Side panel.** By default, today's part of this plan and what's coming up.
 Clicking a phase shows its name, kind, result, checkpoints and blocks, with
-add, skip and delete. Clicking a block opens the task details sheet the rest
+add, skip and delete; clicking the phase again, or the empty canvas, goes back
+to today. Clicking a block opens the task details sheet the rest
 of the app uses, with Phase, Dates, Sources and Steps in place of Plan, Goal
 and Repeat.
 
@@ -258,7 +261,7 @@ or later. It is one transaction with an Undo that restores the old dates.
 | Rows saved before this update | A Dexie v7 upgrade fills in the new fields. The desktop store also backfills its saved JSON (`json_insert`, so nothing is overwritten); otherwise a later pull would bring rows without them. |
 | Signing in on a Mac that already has a plan | The merge queues rows by last change, so a step can come before its block; the server would refuse it and the step would be lost. Push sends blocks first, and the merge queues a whole table at once, so a block can't be missing from the queue. |
 | An older Mac app on the same account | It keeps the new fields when it edits a row, and shows blocks as plain goal tasks. Planning one there is refused and reverts. Weekly habits are stored with a single weekday, so it makes at most one extra copy a week, not one a day. It shows Graph and Timeline goals as a list. |
-| Two devices push the plan later while offline | Both compute the same dates from the same plan, so it moves once, not twice. |
+| Two devices push the plan later while offline | Both compute the same dates from the same plan, so it moves once, not twice. Sync keeps one winner per row (`docs/PLAN.md` §2), so a block ticked on one of them in the meantime can come back unticked. |
 | A step reaches a device before its block, or its block is deleted | It shows as an ordinary task in To do. |
 | A phase is deleted on one device while another adds a block to it | The block appears in a "No phase" row, to move or delete. |
 | A goal is deleted elsewhere | Today only shows blocks of live goals. |
@@ -303,8 +306,9 @@ or later. It is one transaction with an Undo that restores the old dates.
 
 | Case | What happens |
 |---|---|
-| Little room (toolbox docked, small laptop, phone) | The side panel moves below the view when the plan area is under 860px, measured on the area, not the window. |
-| Touch | One finger pans the canvas, two pinch; the page scrolls outside it. |
+| Room for both | The plan fills the window: the view stays put, the panel scrolls by itself. |
+| Little room (toolbox docked, small laptop, phone) | Under 860px, measured on the plan area, not the window: the page scrolls, today's part is below the view, and a phase opens in a drawer (from the bottom on a phone). |
+| Touch | One finger pans the canvas, two pinch. Where the plan fits in height, a swipe up or down scrolls the page. Drawers can be swiped away. Targets are finger-sized, and fields 16px, so iOS doesn't zoom the page. |
 | Keyboard and screen readers | Cards and bars are buttons in date order with full labels; state is never colour alone; no motion with reduced motion. |
 
 ## Constraints
