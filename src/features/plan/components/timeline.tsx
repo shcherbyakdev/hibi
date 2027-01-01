@@ -138,7 +138,7 @@ function Track({ range, blocks, today, tone, style }: { range: Range | null; blo
   const top = new Map([...bars.flatMap((on, i) => on.map((b) => [b.id, 10 + i * line.bar] as const)), ...checkpoints.flatMap((on, i) => on.map((b) => [b.id, under + i * line.checkpoint] as const))]);
   const height = Math.max(52, line.around + bars.length * line.bar + checkpoints.length * line.checkpoint);
   return (
-    <div className={cn("relative mr-3.5 flex-1", tone)} style={{ ...style, height }}>
+    <div data-track className={cn("relative mr-3.5 flex-1", tone)} style={{ ...style, height }}>
       {range && blocks.length ? (
         // In date order, so Tab walks the plan.
         blocks.map((b) => <Mark key={b.id} block={b} range={range} top={top.get(b.id)!} state={blockState(b, today)} />)

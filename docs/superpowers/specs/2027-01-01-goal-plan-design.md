@@ -201,31 +201,10 @@ and Repeat.
 ### Building a plan
 
 - **Add a phase**, then **Add a block** or **Add a checkpoint**. A new block
-  starts the day after the phase's last one (or today) and lasts a week.
-- **Paste a plan**, offered while the goal has no phases, for plans written
-  elsewhere:
-
-```
-# 1. Databases
-Result: a slow query fixed, with numbers before and after
-2027-01-04..2027-01-17 Indexes
-  8 hours over 2 weeks
-  Use The Index, Luke https://use-the-index-luke.com/
-2027-02-21 Explain someone else's query plan in 5 minutes
-
-# Reading (parallel)
-# Fine-tuning (optional)
-
-* 2027-02-08 System design
-  One problem out loud
-```
-
-  `#` starts a phase, two dates make a block, one date a checkpoint, `*` a
-  weekly habit with an optional first date. Indented lines are sources if
-  they contain an address, otherwise notes (for a habit, a plain source
-  line). Before adding, it shows the counts ("7 phases, 34 blocks, 7
-  checkpoints, 2 weekly habits") and every line it couldn't read, by number.
-  Nothing is added until there are none.
+  starts the day after the phase's last one (in an empty phase, after the
+  plan's last main one; never before today) and lasts a week.
+- **Write it as an outline** while the goal has no phases. This replaced
+  "Paste a plan": see `2027-01-01-plan-outline-design.md`.
 
 ### Push plan later
 
@@ -265,7 +244,7 @@ or later. It is one transaction with an Undo that restores the old dates.
 | A step reaches a device before its block, or its block is deleted | It shows as an ordinary task in To do. |
 | A phase is deleted on one device while another adds a block to it | The block appears in a "No phase" row, to move or delete. |
 | A goal is deleted elsewhere | Today only shows blocks of live goals. |
-| Text over the length limits, impossible dates (Feb 30), end before start | Stopped in the form or the paste preview. The server would refuse the row and it would vanish from the device. |
+| Text over the length limits, impossible dates (Feb 30), end before start | Stopped in the form or the outline. The server would refuse the row and it would vanish from the device. |
 
 **Dates**
 
@@ -284,7 +263,7 @@ or later. It is one transaction with an Undo that restores the old dates.
 
 | Case | What happens |
 |---|---|
-| Goal without a plan | Graph and Timeline offer "Add a phase" and "Paste a plan". |
+| Goal without a plan | Graph and Timeline are the outline editor; List and Board offer "Plan it". |
 | Phase without blocks | Shown last, marked "No dates yet". |
 | Only parallel phases, or only optional ones | Drawn without arrows or a fork; if all are optional, they count toward progress. |
 | More than 16 blocks in a phase | A progress bar replaces the squares. |

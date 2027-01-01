@@ -200,11 +200,22 @@ describe("datesError", () => {
 });
 
 describe("nextBlockDates", () => {
-  const phase = (...blocks: Block[]) => buildPlan([ph("p")], blocks).phases[0];
+  const starts = (id: string, phases: Phase[], ...blocks: Block[]) => {
+    const plan = buildPlan(phases, blocks);
+    return nextBlockDates(plan, plan.phases.find((p) => p.phase.id === id)!, TODAY);
+  };
   it("starts the day after the phase's last end, or today, for a week", () => {
-    expect(nextBlockDates(phase(), TODAY)).toEqual({ starts_on: "2027-03-10", ends_on: "2027-03-16" });
-    expect(nextBlockDates(phase(bl("a", "p", "2027-03-01", "2027-03-14")), TODAY)).toEqual({ starts_on: "2027-03-15", ends_on: "2027-03-21" });
-    expect(nextBlockDates(phase(bl("a", "p", "2027-01-01", "2027-01-14")), TODAY)).toEqual({ starts_on: "2027-03-10", ends_on: "2027-03-16" });
+    expect(starts("p", [ph("p")])).toEqual({ starts_on: "2027-03-10", ends_on: "2027-03-16" });
+    expect(starts("p", [ph("p")], bl("a", "p", "2027-03-01", "2027-03-14"))).toEqual({ starts_on: "2027-03-15", ends_on: "2027-03-21" });
+    expect(starts("p", [ph("p")], bl("a", "p", "2027-01-01", "2027-01-14"))).toEqual({ starts_on: "2027-03-10", ends_on: "2027-03-16" });
+  });
+
+  it("starts an empty phase after everything but the parallel ones", () => {
+    const blocks = [bl("a", "p", "2027-04-01", "2027-04-14"), bl("b", "side", "2027-04-01", "2027-06-30")];
+    const phases = [ph("p"), { ...ph("side"), kind: "parallel" as const }, ph("next"), { ...ph("beside"), kind: "parallel" as const }];
+    expect(starts("next", phases, ...blocks).starts_on).toBe("2027-04-15");
+    expect(starts("beside", phases, ...blocks).starts_on).toBe("2027-04-01"); // with the plan
+    expect(starts("next", phases, blocks[1]).starts_on).toBe("2027-04-01");
   });
 });
 

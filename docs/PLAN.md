@@ -388,7 +388,7 @@ src/
    them alone; Today lists the running ones under **From your plan**. Phase
    dates, order, progress and what is running are derived, never stored:
    `features/plan/model.ts`. `features/plan/`: graph (`graph-layout.ts`,
-   `viewport.ts`), timeline (`scale.ts`), `paste.ts` (a plan as text),
+   `viewport.ts`), timeline (`scale.ts`), `outline.ts` (a plan as text),
    **Push plan later** (one transaction, with Undo). Spec:
    `docs/superpowers/specs/2027-01-01-goal-plan-design.md`.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Phase } from "@/lib/sync/db";
 import { buildPlan, type Block } from "./model";
-import { at, monthTicks, planRange, weekStarts } from "./scale";
+import { at, fewTicks, monthTicks, monthsAround, planRange, weekStarts } from "./scale";
 
 const phase = { id: "p", goal_id: "g", name: "P", result: "", kind: "main", created_at: "2026-01-01T00:00:00Z" } as Phase;
 const plan = (...dates: Array<[string | null, string]>) =>
@@ -44,5 +44,15 @@ describe("the timeline's scale", () => {
     const r = planRange(plan(["2027-02-03", "2027-02-10"]))!;
     expect(weekStarts(r, 1)).toEqual(["2027-02-01", "2027-02-08", "2027-02-15", "2027-02-22"]);
     expect(weekStarts(r, 0)).toEqual(["2027-02-07", "2027-02-14", "2027-02-21", "2027-02-28"]);
+  });
+
+  it("names few enough months for a narrow track, with January as its year", () => {
+    const ticks = (start: string, end: string) => fewTicks(monthsAround(start, end)).map((t) => [t.date.slice(0, 7), /^\d{4}$/.test(t.label)]);
+    expect(ticks("2026-11-20", "2027-02-10")).toEqual([["2026-11", false], ["2026-12", false], ["2027-01", true], ["2027-02", false]]);
+    expect(ticks("2027-01-04", "2027-01-10")).toEqual([["2027-01", false]]);
+    expect(ticks("2027-02-04", "2028-02-10")).toEqual([["2027-04", false], ["2027-07", false], ["2027-10", false], ["2028-01", true]]);
+    const decade = ticks("2027-02-04", "2037-01-01");
+    expect(decade.every(([, year]) => year)).toBe(true);
+    expect(decade.at(-1)).toEqual(["2036-01", true]); // no room for 2037 at the edge
   });
 });
