@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { PanelRight } from "lucide-react";
-import { useMd } from "@/lib/use-md";
+import { useMd } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
 import { clamp } from "../placement";
 import { useToolbox } from "../use-toolbox";

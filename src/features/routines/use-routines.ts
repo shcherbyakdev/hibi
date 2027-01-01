@@ -6,8 +6,9 @@ import { ROUTINE_PLAN_DEFAULTS, type Item, type Routine } from "@/lib/sync/db";
 import { useSync } from "@/lib/sync/provider";
 import { isLive } from "@/features/items/model";
 import type { RoutineCadence } from "@/db/enums";
-import { daysFor, EVERY_DAY } from "./model";
-import { routineFromTask } from "./generate";
+import { usePrefs } from "@/lib/prefs";
+import { EVERY_DAY } from "./model";
+import { routineFromTask, setCadence } from "./generate";
 import { toISODate } from "@/features/planner/periods";
 
 /** undefined = still reading; null = none (or deleted). */
@@ -32,6 +33,7 @@ const titleOf = (s: string) => s.trim().slice(0, 500);
 
 export function useRoutineActions() {
   const { db, mutations: m } = useSync();
+  const { weekStart } = usePrefs();
   return useMemo(
     () => ({
       /** The runner makes today's copy once the write lands. */
@@ -40,7 +42,7 @@ export function useRoutineActions() {
         if (!title) return null;
         return m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, title, priority: 0, goal_id: r.goal_id ?? null, days: EVERY_DAY });
       },
-      setCadence: (r: Routine, cadence: RoutineCadence) => (cadence === r.cadence ? undefined : m.update("routines", r.id, { cadence, days: daysFor(cadence) })),
+      setCadence: (r: Routine, cadence: RoutineCadence) => (cadence === r.cadence ? undefined : setCadence(db, m, r, cadence, toISODate(new Date()), weekStart)),
       setSources: (r: Routine, sources: string) => m.update("routines", r.id, { sources: sources.slice(0, 20000) }),
       setDays: (r: Routine, days: number) => (days === r.days ? undefined : m.update("routines", r.id, { days })),
       rename(r: Routine, title: string) {
@@ -52,6 +54,6 @@ export function useRoutineActions() {
       /** Turns a task into a routine; the task counts as today's copy. */
       fromTask: (item: Item, cadence: RoutineCadence) => routineFromTask(db, m, item, toISODate(new Date()), cadence),
     }),
-    [db, m],
+    [db, m, weekStart],
   );
 }

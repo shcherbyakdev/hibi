@@ -25,7 +25,9 @@ export function layoutGraph(phases: PlanPhase[], habits: Routine[]): { nodes: Gr
   const chain = phases.filter((p) => p.phase.kind !== "parallel");
   const cards = chain.map((entry, i): GraphNode => ({ id: entry.phase.id, kind: "phase", entry, x: i * STEP.x, y: 0 - i * STEP.up, ...CARD }));
 
-  const edges = cards.slice(1).map((b, i): GraphEdge => {
+  // Only optional phases: nothing leads to them, they are just there.
+  const linked = chain.some((p) => p.phase.kind === "main") ? cards.slice(1) : [];
+  const edges = linked.map((b, i): GraphEdge => {
     // Up from the middle of a card, then right into the side of the next.
     const a = cards[i];
     const x = a.x + a.w / 2;

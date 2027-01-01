@@ -3,7 +3,7 @@ import { ITEM_PLAN_DEFAULTS, ROUTINE_PLAN_DEFAULTS, type Goal, type Item, type L
 import type { Mutations, NewRow } from "@/lib/sync/mutate";
 import { bySortKey, isLive, isOpen, keyBetween, parseQuickTitle } from "@/features/items/model";
 import { addDays, startOfWeek } from "@/features/planner/periods";
-import { WEEKLY_DAYS } from "@/features/routines/model";
+import { habitWeek, WEEKLY_DAYS } from "@/features/routines/model";
 import { datesError, isBlock, nextBlockDates, onDay, pushed, type Block, type Dates, type Plan, type PlanPhase } from "./model";
 import type { Draft } from "./paste";
 
@@ -152,6 +152,6 @@ export async function readDayPlan(db: LocalDb, date: string, today: string, week
   const onDate = steps.filter((s) => isLive(s) && s.plan_scope === "day" && s.plan_date === date).sort(bySortKey);
   return {
     blocks: joined.map((e) => ({ ...e, steps: onDate.filter((s) => s.parent_id === e.block.id) })),
-    habits: week.filter((i) => isLive(i) && i.routine_id && i.status !== "dropped").sort(bySortKey),
+    habits: week.filter((i) => isLive(i) && i.routine_id && i.status !== "dropped" && habitWeek(i, weekStart) === start).sort(bySortKey),
   };
 }

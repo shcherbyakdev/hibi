@@ -128,8 +128,8 @@ func (a *app) startup(ctx context.Context) {
 // /app/update. Outside a bundle (wails dev) it never offers anything.
 func (a *app) updater(ctx context.Context) *update.Service {
 	svc := &update.Service{Feed: update.FeedURL, Current: version, Pub: update.PublicKey(),
-		OpenPage: func() { _ = exec.Command("/usr/bin/open", update.ReleasesPage).Start() },
-		OpenURL:  func(u string) { _ = exec.Command("/usr/bin/open", u).Start() }}
+		OpenPage: func() { openInBrowser(update.ReleasesPage) },
+		OpenURL:  openInBrowser}
 	exe, err := os.Executable()
 	if err == nil {
 		exe, err = filepath.EvalSymlinks(exe)
@@ -151,6 +151,12 @@ func (a *app) updater(ctx context.Context) *update.Service {
 		runtime.Quit(ctx)
 	}
 	return svc
+}
+
+// openInBrowser doesn't keep the request waiting, but does wait for `open`
+// itself: a child nobody waits for stays in the process table until we quit.
+func openInBrowser(address string) {
+	go func() { _ = exec.Command("/usr/bin/open", address).Run() }()
 }
 
 func (a *app) shutdown(ctx context.Context) {

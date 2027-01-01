@@ -1,9 +1,9 @@
-import { ITEM_PLAN_DEFAULTS, ROUTINE_PLAN_DEFAULTS, type Item, type LocalDb } from "@/lib/sync/db";
+import { ITEM_PLAN_DEFAULTS, ROUTINE_PLAN_DEFAULTS, type Item, type LocalDb, type Routine } from "@/lib/sync/db";
 import type { Mutations } from "@/lib/sync/mutate";
-import { isLive, keyBetween } from "@/features/items/model";
+import { isLive, isOpen, keyBetween } from "@/features/items/model";
 import { addDays, startOfWeek } from "@/features/planner/periods";
 import type { PlanScope, RoutineCadence } from "@/db/enums";
-import { daysFor, GENERATED_STAMP, isDue, occurrenceId } from "./model";
+import { daysFor, GENERATED_STAMP, habitWeek, isDue, occurrenceId } from "./model";
 
 /** Make the copies due now: today's for a daily routine, this week's for a
     weekly one, unless there is one already — a deleted one too (deleting it
@@ -70,5 +70,17 @@ export function routineFromTask(db: LocalDb, m: Mutations, item: Item, today: st
     const onToday = item.plan_scope === "day" && item.plan_date === today;
     await m.update("items", item.id, onToday ? { routine_id: id } : { routine_id: id, plan_scope: "day", plan_date: today, sort_key: keyBetween(await lastTodayKey(db, today), null) });
     return id;
+  });
+}
+
+/** Once a week, or on days. Going daily, this week's open copy becomes
+    today's, or it would stay next to the one the runner makes. */
+export function setCadence(db: LocalDb, m: Mutations, r: Routine, cadence: RoutineCadence, today: string, weekStart: 0 | 1): Promise<void> {
+  return db.transaction("rw", db.routines, db.items, db.outbox, async () => {
+    await m.update("routines", r.id, { cadence, days: daysFor(cadence) });
+    if (cadence === "week") return;
+    const start = startOfWeek(today, weekStart);
+    const copy = await db.items.where("routine_id").equals(r.id).filter((i) => isLive(i) && isOpen(i) && i.plan_scope === "week" && habitWeek(i, weekStart) === start).first();
+    if (copy) await m.update("items", copy.id, { plan_scope: "day", plan_date: today, sort_key: keyBetween(await lastTodayKey(db, today), null) });
   });
 }

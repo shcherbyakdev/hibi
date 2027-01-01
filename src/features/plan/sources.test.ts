@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSources } from "./sources";
+import { escapePercent, parseSources } from "./sources";
 
 const one = (s: string) => parseSources(s)[0];
 
@@ -33,5 +33,12 @@ describe("parseSources", () => {
   it("skips blank lines, whatever the line ends", () => {
     expect(parseSources("\n a \r\n\n b \n").map((s) => s.title)).toEqual(["a", "b"]);
     expect(parseSources("")).toEqual([]);
+  });
+});
+
+describe("escapePercent", () => {
+  it("escapes only a % that starts no code", () => {
+    expect(escapePercent("https://example.com/100%")).toBe("https://example.com/100%25");
+    expect(escapePercent("https://example.com/5%zz/%d0%B0?q=%2")).toBe("https://example.com/5%25zz/%d0%B0?q=%252");
   });
 });
