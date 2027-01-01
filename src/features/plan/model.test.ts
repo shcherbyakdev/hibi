@@ -13,6 +13,7 @@ import {
   onDay,
   phaseState,
   progress,
+  pushPreview,
   pushed,
   stack,
   summary,
@@ -261,5 +262,17 @@ describe("phaseState", () => {
     expect(state(bl("a", "p", "2027-03-01", "2027-03-09"), bl("b", "p", "2027-03-20", "2027-03-25"))).toBe("now");
     expect(state(bl("a", "p", "2027-03-01", "2027-03-09", { status: "done", done_at: "2027-03-09T10:00:00Z" }))).toBe("done");
     expect(state(bl("a", "p", "2027-03-01", "2027-03-09", { status: "dropped" }))).toBe("skipped");
+  });
+});
+
+describe("pushPreview", () => {
+  it("counts what moves and finds the new end", () => {
+    const plan = buildPlan(
+      [ph("p"), ph("side", "parallel")],
+      [bl("a", "p", "2027-03-01", "2027-03-07"), bl("b", "p", "2027-03-08", "2027-03-14"), bl("t", "p", null, "2027-03-14"), bl("old", "p", "2027-02-01", "2027-02-07", done("2027-02-07")), bl("r", "side", "2027-03-01", "2027-03-16")],
+    );
+    expect(pushPreview(plan, 1, TODAY)).toEqual({ blocks: 2, checkpoints: 1, end: "2027-03-21" });
+    expect(pushPreview(buildPlan([ph("p")], [bl("old", "p", "2027-02-01", "2027-02-07", done("2027-02-07"))]), 1, TODAY)).toEqual({ blocks: 0, checkpoints: 0, end: "2027-02-07" });
+    expect(pushPreview(buildPlan([ph("p"), ph("side", "parallel")], [bl("a", "p", "2027-03-01", "2027-03-07"), bl("r", "side", "2027-03-01", "2027-06-16")]), 1, TODAY).end).toBe("2027-06-16");
   });
 });

@@ -5,11 +5,13 @@ import type { Goal } from "@/lib/sync/db";
 import { toneClass } from "@/lib/tone";
 import { AddNamed } from "@/components/shared/inline-name";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { summary } from "../model";
+import { Button } from "@/components/ui/button";
+import { pushPreview, summary } from "../model";
 import { usePlan, usePlanActions } from "../use-plan";
 import { Graph } from "./graph";
 import { PasteDialog } from "./paste-dialog";
 import { NowPanel, PhasePanel } from "./plan-panel";
+import { PushDialog } from "./push-dialog";
 import { Timeline } from "./timeline";
 
 /** Room for the panel beside the view. Same width as the @min-[860px]/plan
@@ -25,6 +27,7 @@ export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "g
   const [area, setArea] = React.useState<HTMLElement | null>(null);
   const wide = useWiderThan(area, WIDE);
   const [selected, setSelected] = React.useState<string | null>(null);
+  const [pushing, setPushing] = React.useState(false);
   if (!data) return null;
   const { plan, habits } = data;
   const line = summary(plan, today);
@@ -34,9 +37,17 @@ export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "g
 
   return (
     <div ref={setArea} className="@container/plan flex min-h-0 w-full flex-1 flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        {name}
-        {line ? <p className="text-muted-foreground text-[13px]">{line}</p> : null}
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          {name}
+          {line ? <p className="text-muted-foreground text-[13px]">{line}</p> : null}
+        </div>
+        {pushPreview(plan, 1, today).blocks ? (
+          <Button variant="outline" size="sm" onClick={() => setPushing(true)}>
+            Push plan later
+          </Button>
+        ) : null}
+        <PushDialog goalId={goal.id} today={today} open={pushing} onOpenChange={setPushing} />
       </div>
       {plan.phases.length === 0 ? (
         <div className="flex flex-col items-start gap-3">

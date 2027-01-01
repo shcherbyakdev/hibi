@@ -110,7 +110,7 @@ export function progress(plan: Plan): { done: number; total: number } {
   return { done: blocks.filter((b) => b.status === "done").length, total: blocks.length };
 }
 
-export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The plan in one line, or null when there is nothing to say. */
 export function summary(plan: Plan, today: string): string | null {
@@ -183,6 +183,14 @@ export function pushed(plan: Plan, weeks: number, today: string): Array<Dates & 
     starts_on: b.starts_on === null ? null : i === 0 && b.starts_on <= today ? b.starts_on : addDays(b.starts_on, days),
     ends_on: addDays(b.ends_on, days),
   }));
+}
+
+/** What pushing moves, and the day the whole plan ends after it. */
+export function pushPreview(plan: Plan, weeks: number, today: string): { blocks: number; checkpoints: number; end: string | null } {
+  const moved = new Map(pushed(plan, weeks, today).map((d) => [d.id, d]));
+  const ends = plan.phases.flatMap((p) => p.blocks).map((b) => moved.get(b.id)?.ends_on ?? b.ends_on);
+  const checkpoints = [...moved.values()].filter((d) => d.starts_on === null).length;
+  return { blocks: moved.size - checkpoints, checkpoints, end: ends.sort().at(-1) ?? null };
 }
 
 export const MAX_PUSH_WEEKS = 12;

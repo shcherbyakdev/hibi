@@ -274,7 +274,7 @@ function Card({ entry, today, tone }: { entry: PlanPhase; today: string; tone: s
     <>
       <span className={cn("text-muted-foreground flex justify-between gap-2 font-mono text-[11px] whitespace-nowrap uppercase", FAR_DATE)}>
         {rangeLabel(start, end)}
-        <span className={cn(state === "now" && "text-brand-text", !state && "group-data-far/world:hidden")}>{state ?? KIND[phase.kind]}</span>
+        <span className={cn(state === "now" && "text-brand-text", (!state || state === "skipped") && "group-data-far/world:hidden")}>{state ?? KIND[phase.kind]}</span>
       </span>
       <span className={cn("line-clamp-2 shrink-0 text-[15px] leading-[1.25] font-medium break-words", FAR_NAME)}>{phase.name}</span>
       <span className="text-muted-foreground line-clamp-2 text-[12px] leading-[1.4] group-data-far/world:hidden">{phase.result}</span>

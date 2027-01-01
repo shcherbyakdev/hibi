@@ -1,13 +1,17 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import * as React from "react";
+import { ArrowLeft, MoreHorizontal } from "lucide-react";
+import { toast } from "sonner";
 import { PHASE_KINDS, type PhaseKind } from "@/db/enums";
 import { AddNamed, InlineName } from "@/components/shared/inline-name";
 import { DraftTextarea } from "@/components/shared/draft-textarea";
 import { Button } from "@/components/ui/button";
-import { DialogSelect } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogSelect, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { isOpen } from "@/features/items/model";
 import { GroupHeader } from "@/features/planner/components/planner-board";
-import { blockState, comingUp, isCheckpoint, rangeLabel, whenLabel, type Block, type Plan, type PlanPhase } from "../model";
+import { blockState, comingUp, isCheckpoint, plural, rangeLabel, whenLabel, type Block, type Plan, type PlanPhase } from "../model";
 import { useDayPlan, usePlanActions } from "../use-plan";
 import { BlockRow, HabitRow, PlanRow } from "./block-row";
 
@@ -59,7 +63,7 @@ export function PhasePanel({ entry, today, onBack }: { entry: PlanPhase; today: 
           <InlineName value={phase.name} label="phase" maxLength={120} onSave={(name) => void actions.editPhase(phase, { name })} className="w-full whitespace-normal" />
         </h3>
         <p className="text-subtle text-xs">{rangeLabel(entry.start, entry.end)}</p>
-        <div className="flex">
+        <div className="flex items-center gap-1">
           <DialogSelect aria-label="Kind" value={phase.kind} onChange={(e) => void actions.editPhase(phase, { kind: e.target.value as PhaseKind })} className="h-8 w-36 text-[13px]">
             {PHASE_KINDS.map((k) => (
               <option key={k} value={k}>
@@ -67,6 +71,7 @@ export function PhasePanel({ entry, today, onBack }: { entry: PlanPhase; today: 
               </option>
             ))}
           </DialogSelect>
+          <PhaseMenu entry={entry} />
         </div>
         <DraftTextarea
           value={phase.result}
@@ -87,6 +92,59 @@ export function PhasePanel({ entry, today, onBack }: { entry: PlanPhase; today: 
         <AddNamed label="Add a block" maxLength={500} className="px-3" onAdd={(title) => void actions.addBlock(entry, title, today)} />
       </div>
     </div>
+  );
+}
+
+/** Skip what's left of a phase, or delete it. */
+function PhaseMenu({ entry: { phase, blocks } }: { entry: PlanPhase }) {
+  const actions = usePlanActions();
+  const [confirming, setConfirming] = React.useState(false);
+  const open = blocks.filter(isOpen).length;
+  const finished = blocks.filter((b) => b.status === "done").length;
+  const skip = async () => {
+    try {
+      const undo = await actions.skipPhase(phase);
+      toast(`Skipped “${phase.name}”`, { action: { label: "Undo", onClick: () => void undo() } });
+    } catch {
+      toast.error("Couldn't skip the phase");
+    }
+  };
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger aria-label="Phase options" render={<Button variant="ghost" size="icon-sm" />}>
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-44">
+          <DropdownMenuItem disabled={!open} onClick={() => void skip()}>
+            Skip phase
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
+            Delete phase
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>Delete “{phase.name}”?</DialogTitle>
+            <DialogDescription>
+              {blocks.length ? `Everything in it is deleted too (${plural(blocks.length, "block or checkpoint", "blocks and checkpoints")}). Steps stay as ordinary tasks.` : "It has no blocks yet."}
+              {finished ? ` ${finished} finished ${finished === 1 ? "one leaves" : "ones leave"} your progress grid. To keep them, skip the phase instead.` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={() => void actions.removePhase(phase)}>
+              Delete phase
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

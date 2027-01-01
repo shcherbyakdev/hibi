@@ -48,8 +48,10 @@ export function PlanRow({ item, today, diamond, meta, sources, children }: { ite
   );
 }
 
-/** A block on a day, with that day's steps. */
-export function BlockRow({ entry: { block, phase, goal, steps }, date, today }: { entry: DayBlock; date: string; today: string }) {
+const metaButton = "text-muted-foreground hover:text-foreground focus-visible:ring-ring/40 -my-1 ml-1.5 rounded-md px-1.5 py-1 whitespace-nowrap outline-none focus-visible:ring-2";
+
+/** A block on a day, with that day's steps. `onPush` offers "Push plan later". */
+export function BlockRow({ entry: { block, phase, goal, steps }, date, today, onPush }: { entry: DayBlock; date: string; today: string; onPush?: () => void }) {
   const actions = usePlanActions();
   const [adding, setAdding] = React.useState(false);
   const addLabel = date === today ? "Add a step for today" : "Add a step for this day";
@@ -65,8 +67,13 @@ export function BlockRow({ entry: { block, phase, goal, steps }, date, today }: 
           </Link>
           , {whenLabel(block, date)}
           {isOpen(block) && !isCheckpoint(block) ? (
-            <button type="button" title={addLabel} aria-label={`${addLabel}: ${block.title}`} onClick={() => setAdding(true)} className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/40 -my-1 ml-1.5 rounded-md px-1.5 py-1 outline-none focus-visible:ring-2">
+            <button type="button" title={addLabel} aria-label={`${addLabel}: ${block.title}`} onClick={() => setAdding(true)} className={metaButton}>
               + Step
+            </button>
+          ) : null}
+          {onPush ? (
+            <button type="button" onClick={onPush} className={metaButton}>
+              Push plan later
             </button>
           ) : null}
         </>
