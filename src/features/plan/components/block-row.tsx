@@ -15,9 +15,9 @@ import { isCheckpoint, whenLabel } from "../model";
 import { usePlanActions } from "../use-plan";
 import { SourceList } from "./source-list";
 
-/** A block or a habit: title, one quiet line, sources, and what's below. The
+/** A block or a habit, in Today and the goal's panel: title, one quiet line, sources, and what's below. The
     top part is the focus stop, so the task keys (shortcuts.tsx) work on it. */
-function PlanRow({ item, today, diamond, meta, sources, children }: { item: Item; today: string; diamond?: boolean; meta: React.ReactNode; sources: string; children?: React.ReactNode }) {
+export function PlanRow({ item, today, diamond, meta, sources, children }: { item: Item; today: string; diamond?: boolean; meta: React.ReactNode; sources: string; children?: React.ReactNode }) {
   const sheet = useItemSheet();
   const done = item.status === "done";
   return (

@@ -83,6 +83,12 @@ export function whenLabel(b: Block, date: string): string {
   return weeks > 1 ? `week ${Math.floor(daysBetween(b.starts_on, date) / 7) + 1} of ${weeks}, until ${end}` : `until ${end}`;
 }
 
+/** "4 Jan – 17 Jan", or one date, or that there is none. */
+export function rangeLabel(start: string | null, end: string | null): string {
+  if (end === null) return "No dates yet";
+  return start === null || start === end ? label.monthDay(end) : `${label.monthDay(start)} – ${label.monthDay(end)}`;
+}
+
 /** The phases that count: optional ones only when there is nothing else. */
 function counted(plan: Plan): PlanPhase[] {
   const core = plan.phases.filter((p) => p.phase.kind !== "optional");

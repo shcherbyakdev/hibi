@@ -5,6 +5,7 @@ import { createMutations, type Mutations } from "@/lib/sync/mutate";
 import { removeGoal } from "@/features/goals/remove-goal";
 import { createPlanActions, readDayPlan } from "./actions";
 import { buildPlan, isBlock, type Block } from "./model";
+import { parsePlan } from "./paste";
 
 const USER = "00000000-0000-4000-8000-000000000001";
 const TODAY = "2027-03-10";
@@ -123,6 +124,38 @@ describe("when life happens", () => {
     expect((await item(b)).deleted_at).not.toBeNull();
     expect((await item(step)).deleted_at).toBeNull();
     expect((await item(other)).deleted_at).toBeNull();
+  });
+});
+
+describe("pasting a plan", () => {
+  const text = "# Basics\nResult: a trip\n2027-03-08..2027-03-14 Knots\n  Guide https://example.com\n  slowly\n2027-03-20 Test\n# Reading (parallel)\n* 2027-03-15 Long run\n  easy pace";
+
+  it("writes phases, blocks, checkpoints and habits, linked", async () => {
+    expect(await plan.paste(goal.id, parsePlan(text, TODAY))).toBe(true);
+    const { phases, orphans } = await current();
+    expect(orphans).toEqual([]);
+    expect(phases.map((p) => [p.phase.name, p.phase.kind, p.phase.result, p.phase.goal_id])).toEqual([["Basics", "main", "a trip", goal.id], ["Reading", "parallel", "", goal.id]]);
+    expect(phases[0].blocks).toMatchObject([
+      { title: "Knots", starts_on: "2027-03-08", ends_on: "2027-03-14", notes: "slowly", sources: "Guide https://example.com", goal_id: goal.id, plan_scope: null },
+      { title: "Test", starts_on: null, ends_on: "2027-03-20" },
+    ]);
+    expect(await db.routines.toArray()).toMatchObject([{ title: "Long run", cadence: "week", days: 2, starts_on: "2027-03-15", sources: "easy pace", goal_id: goal.id }]);
+  });
+
+  it("adds a plan once", async () => {
+    const d = parsePlan(text, TODAY);
+    expect((await Promise.all([plan.paste(goal.id, d), plan.paste(goal.id, d)])).sort()).toEqual([false, true]);
+    expect(await db.phases.count()).toBe(2);
+    const before = await queued();
+    expect(await plan.paste(goal.id, d)).toBe(false);
+    expect(await queued()).toBe(before);
+  });
+
+  it("refuses a draft with errors, or an empty one", async () => {
+    const before = await queued();
+    expect(await plan.paste(goal.id, parsePlan(text + "\nhello", TODAY))).toBe(false);
+    expect(await plan.paste(goal.id, parsePlan("", TODAY))).toBe(false);
+    expect(await queued()).toBe(before);
   });
 });
 

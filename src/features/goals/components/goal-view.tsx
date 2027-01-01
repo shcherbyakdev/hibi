@@ -30,6 +30,7 @@ import { dayCounts, laneMove, lanes, LANES, openSteps, weekCount, type Lane } fr
 import { usePrefs } from "@/lib/prefs";
 import { isCheckpoint, plural } from "@/features/plan/model";
 import { usePlan } from "@/features/plan/use-plan";
+import { PlanView } from "@/features/plan/components/plan-view";
 import { useGoal, useGoalActions, useGoalItems } from "../use-goals";
 import { ContributionGrid } from "./contribution-grid";
 import { GoalStats } from "./goals-page";
@@ -50,19 +51,33 @@ export function GoalView({ id }: { id: string }) {
   const done = items.filter((i) => i.done_at).sort((a, b) => (a.done_at! < b.done_at! ? 1 : -1)).slice(0, RECENT);
 
   const board = goal.layout === "board";
+  const header = (
+    <PageActions>
+      <LayoutSwitch goal={goal} />
+      <GoalMenu goal={goal} taskCount={items.filter((i) => !i.phase_id).length} />
+    </PageActions>
+  );
+  const name = (
+    <h2 className="flex items-center gap-2 text-[22px] font-normal tracking-[-0.03em]">
+      <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[1px] bg-current", toneClass(goal))} />
+      <InlineName value={goal.name} label="goal" maxLength={120} onSave={(n) => actions.edit(goal, { name: n })} />
+    </h2>
+  );
+
+  if (goal.layout === "graph" || goal.layout === "timeline")
+    return (
+      <>
+        {header}
+        <PlanView key={goal.id} goal={goal} layout={goal.layout} today={today} name={name} />
+      </>
+    );
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <PageActions>
-        <LayoutSwitch goal={goal} />
-        <GoalMenu goal={goal} taskCount={items.filter((i) => !i.phase_id).length} />
-      </PageActions>
+      {header}
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
         <div className="flex flex-col gap-1 px-3">
-          <h2 className="flex items-center gap-2 text-[22px] font-normal tracking-[-0.03em]">
-            <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[1px] bg-current", toneClass(goal))} />
-            <InlineName value={goal.name} label="goal" maxLength={120} onSave={(n) => actions.edit(goal, { name: n })} />
-          </h2>
+          {name}
           <GoalStats goal={goal} counts={counts} today={today} />
         </div>
 
@@ -97,15 +112,17 @@ export function GoalView({ id }: { id: string }) {
 const LAYOUTS: Array<[GoalLayout, string]> = [
   ["list", "List"],
   ["board", "Board"],
+  ["graph", "Graph"],
+  ["timeline", "Timeline"],
 ];
 
-/** List / Board, saved on the goal (every device opens it the same way). */
+/** List, board, or its plan as a graph or timeline; saved on the goal (every device opens it the same way). */
 function LayoutSwitch({ goal }: { goal: Goal }) {
   const actions = useGoalActions();
   return (
     <div role="group" aria-label="Layout" className={SEGMENTED_NAV_CLASS}>
       {LAYOUTS.map(([value, name]) => (
-        <button key={value} type="button" aria-pressed={goal.layout === value} onClick={() => actions.edit(goal, { layout: value })} className={segmentedItemClass(goal.layout === value)}>
+        <button key={value} type="button" aria-pressed={goal.layout === value} onClick={() => actions.edit(goal, { layout: value })} className={segmentedItemClass(goal.layout === value, "max-sm:px-2")}>
           {name}
         </button>
       ))}

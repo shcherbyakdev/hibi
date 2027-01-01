@@ -1,14 +1,16 @@
 import type { PhaseKind } from "@/db/enums";
-import { ITEM_PLAN_DEFAULTS, type Goal, type Item, type LocalDb, type Phase } from "@/lib/sync/db";
+import { ITEM_PLAN_DEFAULTS, ROUTINE_PLAN_DEFAULTS, type Goal, type Item, type LocalDb, type Phase } from "@/lib/sync/db";
 import type { Mutations, NewRow } from "@/lib/sync/mutate";
 import { bySortKey, isLive, isOpen, keyBetween, parseQuickTitle } from "@/features/items/model";
 import { addDays, startOfWeek } from "@/features/planner/periods";
+import { WEEKLY_DAYS } from "@/features/routines/model";
 import { datesError, isBlock, nextBlockDates, onDay, pushed, type Block, type Dates, type Plan, type PlanPhase } from "./model";
+import type { Draft } from "./paste";
 
 export type Undo = () => Promise<void>;
 
 /** A block's row. Blocks are listed by date, so sort_key (required) is moot. */
-const blockRow = (phase: Phase, b: Dates & { title: string; notes?: string; sources?: string }): NewRow<"items"> => ({
+const blockRow = (phase: Pick<Phase, "id" | "goal_id">, b: Dates & { title: string; notes?: string; sources?: string }): NewRow<"items"> => ({
   ...ITEM_PLAN_DEFAULTS,
   notes: "",
   ...b,
@@ -95,6 +97,21 @@ export function createPlanActions(db: LocalDb, m: Mutations) {
         done_at: null,
       });
     },
+
+    /** Adds a parsed plan (paste.ts), all of it or nothing. False if it has
+        errors or nothing to add, or the goal has a plan already: a second
+        click finds the first one's phases. */
+    paste: (goalId: string, d: Draft): Promise<boolean> =>
+      inOne(async () => {
+        if (d.errors.length || !(d.phases.length || d.habits.length)) return false;
+        if ((await db.phases.where("goal_id").equals(goalId).toArray()).some(isLive)) return false;
+        for (const { blocks, ...p } of d.phases) {
+          const phase = { id: await m.insert("phases", { goal_id: goalId, ...p }), goal_id: goalId };
+          for (const b of blocks) await m.insert("items", blockRow(phase, b));
+        }
+        for (const h of d.habits) await m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, ...h, cadence: "week", days: WEEKLY_DAYS, priority: 0, goal_id: goalId });
+        return true;
+      }),
 
     /** Moves what's left of the plan (model.ts, pushed). */
     push: (plan: Plan, weeks: number, today: string): Promise<Undo> =>
