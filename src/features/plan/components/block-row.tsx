@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import type { Item } from "@/lib/sync/db";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,8 @@ export function PlanRow({ item, today, diamond, meta, sources, children }: { ite
 /** A block on a day, with that day's steps. */
 export function BlockRow({ entry: { block, phase, goal, steps }, date, today }: { entry: DayBlock; date: string; today: string }) {
   const actions = usePlanActions();
+  const [adding, setAdding] = React.useState(false);
+  const addLabel = date === today ? "Add a step for today" : "Add a step for this day";
   return (
     <PlanRow
       item={block}
@@ -61,6 +64,11 @@ export function BlockRow({ entry: { block, phase, goal, steps }, date, today }: 
             {phase.name}
           </Link>
           , {whenLabel(block, date)}
+          {isOpen(block) && !isCheckpoint(block) ? (
+            <button type="button" title={addLabel} aria-label={`${addLabel}: ${block.title}`} onClick={() => setAdding(true)} className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/40 -my-1 ml-1.5 rounded-md px-1.5 py-1 outline-none focus-visible:ring-2">
+              + Step
+            </button>
+          ) : null}
         </>
       }
       sources={block.sources}
@@ -69,7 +77,7 @@ export function BlockRow({ entry: { block, phase, goal, steps }, date, today }: 
         {steps.map((s) => (
           <ItemRow key={s.id} item={s} today={today} />
         ))}
-        {isOpen(block) && !isCheckpoint(block) ? <AddNamed label={date === today ? "Add a step for today" : "Add a step for this day"} maxLength={500} onAdd={(title) => void actions.addStep(block, title, date)} className="w-full" /> : null}
+        {adding ? <AddNamed label={addLabel} maxLength={500} onAdd={(title) => void actions.addStep(block, title, date)} onClose={() => setAdding(false)} className="my-1 ml-2 w-[calc(100%-0.5rem)]" /> : null}
       </div>
     </PlanRow>
   );

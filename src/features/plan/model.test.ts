@@ -11,6 +11,7 @@ import {
   isCheckpoint,
   nextBlockDates,
   onDay,
+  phaseState,
   progress,
   pushed,
   stack,
@@ -247,5 +248,18 @@ describe("push later", () => {
     expect(defaultWeeks(plan, "2027-03-22")).toBe(2);
     expect(defaultWeeks(plan, "2027-03-30")).toBe(3);
     expect(defaultWeeks(plan, "2028-03-30")).toBe(12);
+  });
+});
+
+describe("phaseState", () => {
+  const state = (...blocks: Block[]) => phaseState(buildPlan([ph("p")], blocks).phases[0], "2027-03-10");
+  it("says where a phase stands", () => {
+    expect(state()).toBeNull();
+    expect(state(bl("a", "p", "2027-03-01", "2027-03-14"))).toBe("now");
+    expect(state(bl("a", "p", "2027-03-11", "2027-03-14"))).toBeNull();
+    expect(state(bl("a", "p", "2027-03-01", "2027-03-09"))).toBe("late");
+    expect(state(bl("a", "p", "2027-03-01", "2027-03-09"), bl("b", "p", "2027-03-20", "2027-03-25"))).toBe("now");
+    expect(state(bl("a", "p", "2027-03-01", "2027-03-09", { status: "done", done_at: "2027-03-09T10:00:00Z" }))).toBe("done");
+    expect(state(bl("a", "p", "2027-03-01", "2027-03-09", { status: "dropped" }))).toBe("skipped");
   });
 });

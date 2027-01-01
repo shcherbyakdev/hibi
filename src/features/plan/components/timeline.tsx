@@ -56,15 +56,15 @@ export function Timeline({ plan, habits, today, tone, selected, onSelect }: { pl
   const row = "relative flex border-b";
 
   return (
-    <div className="flex flex-col gap-3">
-      <div role="group" aria-label="Scale" className={SEGMENTED_NAV_CLASS}>
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div role="group" aria-label="Scale" className={cn(SEGMENTED_NAV_CLASS, "shrink-0")}>
         {SCALES.map(([value, name]) => (
           <button key={value} type="button" aria-pressed={scale === value} onClick={() => setScale(value)} className={segmentedItemClass(scale === value)}>
             {name}
           </button>
         ))}
       </div>
-      <div ref={scroller} className="overflow-x-auto border-t">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-auto overscroll-contain border-t">
         <div className={cn("relative flex min-w-fit flex-col", scale === "weeks" && "w-fit")}>
           {/* Month or week lines and today, behind every row. */}
           {range ? (
@@ -77,7 +77,7 @@ export function Timeline({ plan, habits, today, tone, selected, onSelect }: { pl
           ) : null}
 
           {range ? (
-            <div aria-hidden className={cn(row, "text-subtle h-11 font-mono text-[11px]")}>
+            <div aria-hidden className={cn(row, "text-subtle bg-background sticky top-0 z-4 h-11 font-mono text-[11px]")}>
               <div className={nameCol} />
               <div className="relative mr-3.5 flex-1" style={width}>
                 {ticks.map((t) => (
@@ -85,6 +85,7 @@ export function Timeline({ plan, habits, today, tone, selected, onSelect }: { pl
                     {t.label}
                   </span>
                 ))}
+                {todayAt !== null ? <i className="bg-brand absolute inset-y-0 w-0.5 -translate-x-1/2" style={{ left: `${todayAt * 100}%` }} /> : null}
                 {todayAt !== null ? (
                   <span className={cn("bg-brand absolute top-0 rounded-b-[2px] px-1 py-0.5 whitespace-nowrap text-white", todayAt > 0.9 && "-translate-x-full")} style={{ left: `${todayAt * 100}%` }}>
                     {label.monthDay(today)}

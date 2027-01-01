@@ -37,9 +37,14 @@ export function InlineName({ value, onSave, maxLength, label, className }: { val
   );
 }
 
-/** "+ Add column" that turns into a name field. */
-export function AddNamed({ label, onAdd, maxLength = 80, className }: { label: string; onAdd: (name: string) => void; maxLength?: number; className?: string }) {
-  const [open, setOpen] = React.useState(false);
+/** "+ Add column" that turns into a name field. With `onClose` it is the
+    field from the start, for a button that lives elsewhere. */
+export function AddNamed({ label, onAdd, onClose, maxLength = 80, className }: { label: string; onAdd: (name: string) => void; onClose?: () => void; maxLength?: number; className?: string }) {
+  const [open, setOpen] = React.useState(!!onClose);
+  const close = () => {
+    setOpen(false);
+    onClose?.();
+  };
   const [name, setName] = React.useState("");
   const submit = () => {
     if (name.trim()) onAdd(name);
@@ -61,13 +66,13 @@ export function AddNamed({ label, onAdd, maxLength = 80, className }: { label: s
       onChange={(e) => setName(e.target.value)}
       onBlur={() => {
         submit();
-        setOpen(false);
+        close();
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") submit(); // stays open for the next one
         if (e.key === "Escape") {
           setName("");
-          setOpen(false);
+          close();
         }
       }}
       className={cn("bg-card placeholder:text-subtle h-8 rounded-lg border px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}

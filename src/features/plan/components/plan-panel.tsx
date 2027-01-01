@@ -13,14 +13,8 @@ import { BlockRow, HabitRow, PlanRow } from "./block-row";
 
 const KIND_LABELS: Record<PhaseKind, string> = { main: "Main", parallel: "In parallel", optional: "Optional" };
 
-/** Beside the graph or timeline: today's part of this plan and what's next,
-    or the phase that was clicked. */
-export function PlanPanel({ goalId, plan, today, selected, onSelect }: { goalId: string; plan: Plan; today: string; selected: string | null; onSelect: (phaseId: string | null) => void }) {
-  const phase = plan.phases.find((p) => p.phase.id === selected); // may be deleted elsewhere
-  return phase ? <PhasePanel key={phase.phase.id} entry={phase} today={today} onClose={() => onSelect(null)} /> : <NowPanel goalId={goalId} plan={plan} today={today} onSelect={onSelect} />;
-}
-
-function NowPanel({ goalId, plan, today, onSelect }: { goalId: string; plan: Plan; today: string; onSelect: (phaseId: string) => void }) {
+/** Today's part of this plan, and what's next. */
+export function NowPanel({ goalId, plan, today, onSelect }: { goalId: string; plan: Plan; today: string; onSelect: (phaseId: string) => void }) {
   const actions = usePlanActions();
   const day = useDayPlan(today, today);
   if (!day) return null;
@@ -48,16 +42,19 @@ function NowPanel({ goalId, plan, today, onSelect }: { goalId: string; plan: Pla
   );
 }
 
-function PhasePanel({ entry, today, onClose }: { entry: PlanPhase; today: string; onClose: () => void }) {
+/** One phase, to read and edit. `onBack` where it takes NowPanel's place. */
+export function PhasePanel({ entry, today, onBack }: { entry: PlanPhase; today: string; onBack?: () => void }) {
   const actions = usePlanActions();
   const { phase, blocks } = entry;
   const checkpoints = blocks.filter(isCheckpoint);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2 px-3">
-        <Button variant="ghost" size="sm" onClick={onClose} className="text-muted-foreground -ml-2 self-start">
-          <ArrowLeft /> Today
-        </Button>
+        {onBack ? (
+          <Button variant="ghost" size="sm" onClick={onBack} className="text-muted-foreground -ml-2 self-start">
+            <ArrowLeft /> Today
+          </Button>
+        ) : null}
         <h3 className="text-[16px] leading-6">
           <InlineName value={phase.name} label="phase" maxLength={120} onSave={(name) => void actions.editPhase(phase, { name })} className="w-full whitespace-normal" />
         </h3>

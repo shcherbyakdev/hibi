@@ -89,6 +89,14 @@ export function rangeLabel(start: string | null, end: string | null): string {
   return start === null || start === end ? label.monthDay(end) : `${label.monthDay(start)} – ${label.monthDay(end)}`;
 }
 
+/** Where a phase stands; null when it has nothing to say: not started, or
+    no dates yet. Between two blocks it is still "now". */
+export function phaseState({ blocks, start, end }: PlanPhase, today: string): "done" | "skipped" | "late" | "now" | null {
+  if (!blocks.length) return null;
+  if (!blocks.some(isOpen)) return blocks.some((b) => b.status === "done") ? "done" : "skipped";
+  return end! < today ? "late" : start! <= today ? "now" : null;
+}
+
 /** The phases that count: optional ones only when there is nothing else. */
 function counted(plan: Plan): PlanPhase[] {
   const core = plan.phases.filter((p) => p.phase.kind !== "optional");

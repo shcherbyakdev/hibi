@@ -4,24 +4,36 @@ import * as React from "react";
 import type { Goal } from "@/lib/sync/db";
 import { toneClass } from "@/lib/tone";
 import { AddNamed } from "@/components/shared/inline-name";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { summary } from "../model";
 import { usePlan, usePlanActions } from "../use-plan";
+import { Graph } from "./graph";
 import { PasteDialog } from "./paste-dialog";
-import { PlanPanel } from "./plan-panel";
+import { NowPanel, PhasePanel } from "./plan-panel";
 import { Timeline } from "./timeline";
 
-/** A goal's plan at full width: one line on where it stands, the graph or
-    timeline, and a panel: beside it where there's room, else below. */
+/** Room for the panel beside the view. Same width as the @min-[860px]/plan
+    queries in timeline.tsx. */
+const WIDE = 860;
+
+/** A goal's plan. With room, it fills the window: the view stays put and the
+    panel beside it scrolls. Without (a phone, the toolbox docked), the page
+    scrolls: today's part is under the view, and a phase opens in a drawer. */
 export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "graph" | "timeline"; today: string; name: React.ReactNode }) {
   const actions = usePlanActions();
   const data = usePlan(goal.id);
+  const [area, setArea] = React.useState<HTMLElement | null>(null);
+  const wide = useWiderThan(area, WIDE);
   const [selected, setSelected] = React.useState<string | null>(null);
   if (!data) return null;
   const { plan, habits } = data;
   const line = summary(plan, today);
+  const phase = plan.phases.find((p) => p.phase.id === selected); // may be deleted elsewhere
+  const view = { plan, habits, today, tone: toneClass(goal), selected, onSelect: setSelected };
+  const now = <NowPanel goalId={goal.id} plan={plan} today={today} onSelect={setSelected} />;
 
   return (
-    <div className="@container/plan flex w-full flex-1 flex-col gap-4">
+    <div ref={setArea} className="@container/plan flex min-h-0 w-full flex-1 flex-col gap-4">
       <div className="flex flex-col gap-1">
         {name}
         {line ? <p className="text-muted-foreground text-[13px]">{line}</p> : null}
@@ -35,16 +47,37 @@ export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "g
           </div>
         </div>
       ) : null}
-      {plan.phases.length || plan.orphans.length ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-6 @min-[860px]/plan:flex-row">
-          <div className="min-w-0 flex-1">
-            {layout === "timeline" ? <Timeline plan={plan} habits={habits} today={today} tone={toneClass(goal)} selected={selected} onSelect={setSelected} /> : null}
-          </div>
-          <aside aria-label="Plan details" className="@min-[860px]/plan:w-80 @min-[860px]/plan:shrink-0">
-            <PlanPanel goalId={goal.id} plan={plan} today={today} selected={selected} onSelect={setSelected} />
+      {wide === null || (!plan.phases.length && !plan.orphans.length) ? null : wide ? (
+        <div className="flex min-h-96 flex-1 gap-6">
+          <div className="flex min-w-0 flex-1 flex-col">{layout === "graph" ? <Graph {...view} /> : <Timeline {...view} />}</div>
+          <aside aria-label="Plan details" className="-mr-3 w-80 shrink-0 overflow-y-auto overscroll-contain">
+            {phase ? <PhasePanel key={phase.phase.id} entry={phase} today={today} onBack={() => setSelected(null)} /> : now}
           </aside>
         </div>
-      ) : null}
+      ) : (
+        <>
+          <div className={layout === "graph" ? "flex h-[62dvh] shrink-0 flex-col" : "shrink-0"}>{layout === "graph" ? <Graph {...view} /> : <Timeline {...view} />}</div>
+          <div className="pb-6">{now}</div>
+          <Sheet open={!!phase} onOpenChange={(o) => !o && setSelected(null)}>
+            <SheetContent side="right" className="w-full overflow-y-auto overscroll-contain px-2 py-4 data-[side=right]:sm:max-w-lg">
+              <SheetTitle className="sr-only">Phase details</SheetTitle>
+              {phase ? <PhasePanel key={phase.phase.id} entry={phase} today={today} /> : null}
+            </SheetContent>
+          </Sheet>
+        </>
+      )}
     </div>
   );
+}
+
+/** Null until measured. */
+function useWiderThan(el: HTMLElement | null, px: number): boolean | null {
+  const [wide, setWide] = React.useState<boolean | null>(null);
+  React.useLayoutEffect(() => {
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= px));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el, px]);
+  return wide;
 }
