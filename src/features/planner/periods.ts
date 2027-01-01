@@ -26,6 +26,10 @@ export function addDays(s: string, n: number): string {
   return toISODate(d);
 }
 
+/** Whole days from `a` to `b` (negative when b is earlier). Rounded: a day
+    with a clock change isn't 24 hours long. */
+export const daysBetween = (a: string, b: string) => Math.round((fromISODate(b).getTime() - fromISODate(a).getTime()) / 86_400_000);
+
 export function startOfMonth(s: string): string {
   return `${s.slice(0, 7)}-01`;
 }
@@ -84,6 +88,7 @@ export const label = {
   month: (s: string) => monthYear.format(fromISODate(s)),
   weekdayLong: (s: string) => weekdayLong.format(fromISODate(s)),
   dayMonth: (s: string) => dayMonth.format(fromISODate(s)),
+  monthDay: (s: string) => monthDay.format(fromISODate(s)),
   monthName: (s: string) => monthName.format(fromISODate(s)),
   year: (s: string) => s.slice(0, 4),
   week: (start: string) => `${monthDay.format(fromISODate(start))} – ${monthDay.format(fromISODate(addDays(start, 6)))}`,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, isOverdue, monthGrid, periodOf, startOfMonth, startOfWeek, toISODate, weekDays } from "./periods";
+import { addDays, addMonths, daysBetween, isOverdue, monthGrid, periodOf, startOfMonth, startOfWeek, toISODate, weekDays } from "./periods";
 
 describe("periods", () => {
   it("formats local dates, not UTC", () => {
@@ -18,6 +18,16 @@ describe("periods", () => {
     expect(addDays("2026-03-28", 1)).toBe("2026-03-29");
     expect(addDays("2026-03-29", 1)).toBe("2026-03-30");
     expect(addDays("2026-10-25", 1)).toBe("2026-10-26");
+  });
+
+  it("counts calendar days between dates, across clock changes", () => {
+    const tz = process.env.TZ;
+    process.env.TZ = "Europe/Berlin"; // clocks change on 28 March and 31 October 2027
+    expect(daysBetween("2027-03-27", "2027-03-29")).toBe(2);
+    expect(daysBetween("2027-10-30", "2027-11-01")).toBe(2);
+    expect(daysBetween("2027-03-29", "2027-03-27")).toBe(-2);
+    expect(daysBetween("2026-12-31", "2027-12-31")).toBe(365);
+    process.env.TZ = tz;
   });
 
   it("finds the start of a week for a configurable first day", () => {
