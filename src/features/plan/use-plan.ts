@@ -6,6 +6,7 @@ import type { Item, Routine } from "@/lib/sync/db";
 import { useSync } from "@/lib/sync/provider";
 import { usePrefs } from "@/lib/prefs";
 import { bySortKey, isLive } from "@/features/items/model";
+import { habitWeek } from "@/features/routines/model";
 import { createPlanActions, readDayPlan, type DayPlan } from "./actions";
 import { buildPlan, isBlock, type Plan } from "./model";
 
@@ -39,6 +40,22 @@ export function useSteps(blockId: string): Item[] | undefined {
     async () => (await db.items.where("parent_id").equals(blockId).filter(isLive).toArray()).sort((a, b) => ((a.plan_date ?? "") < (b.plan_date ?? "") ? -1 : (a.plan_date ?? "") > (b.plan_date ?? "") ? 1 : bySortKey(a, b))),
     [db, blockId],
   );
+}
+
+/** Weeks (their first day) in which each weekly habit was ticked. */
+export function useHabitWeeks(habits: Routine[]): Map<string, Set<string>> | undefined {
+  const { db } = useSync();
+  const { weekStart } = usePrefs();
+  const key = habits.map((r) => r.id).join();
+  return useLiveQuery(async () => {
+    const ids = key.split(",");
+    const weeks = new Map<string, Set<string>>(ids.map((id) => [id, new Set()]));
+    for (const i of await db.items.where("routine_id").anyOf(ids).filter((i) => isLive(i) && i.status === "done").toArray()) {
+      const week = habitWeek(i, weekStart);
+      if (week) weeks.get(i.routine_id!)!.add(week);
+    }
+    return weeks;
+  }, [db, key, weekStart]);
 }
 
 export function usePlanActions() {

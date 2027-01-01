@@ -2,24 +2,26 @@
 
 import * as React from "react";
 import type { Goal } from "@/lib/sync/db";
-import { cn } from "@/lib/utils";
+import { toneClass } from "@/lib/tone";
 import { AddNamed } from "@/components/shared/inline-name";
-import { rangeLabel, summary } from "../model";
+import { summary } from "../model";
 import { usePlan, usePlanActions } from "../use-plan";
 import { PasteDialog } from "./paste-dialog";
 import { PlanPanel } from "./plan-panel";
+import { Timeline } from "./timeline";
 
 /** A goal's plan at full width: one line on where it stands, the graph or
     timeline, and a panel: beside it where there's room, else below. */
 export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "graph" | "timeline"; today: string; name: React.ReactNode }) {
   const actions = usePlanActions();
-  const plan = usePlan(goal.id)?.plan;
+  const data = usePlan(goal.id);
   const [selected, setSelected] = React.useState<string | null>(null);
-  if (!plan) return null;
+  if (!data) return null;
+  const { plan, habits } = data;
   const line = summary(plan, today);
 
   return (
-    <div className="@container flex w-full flex-1 flex-col gap-4">
+    <div className="@container/plan flex w-full flex-1 flex-col gap-4">
       <div className="flex flex-col gap-1">
         {name}
         {line ? <p className="text-muted-foreground text-[13px]">{line}</p> : null}
@@ -34,22 +36,11 @@ export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "g
         </div>
       ) : null}
       {plan.phases.length || plan.orphans.length ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-6 @min-[860px]:flex-row">
-          <div className="min-w-0 flex-1" data-layout={layout}>
-            {plan.phases.map(({ phase, start, end }) => (
-              <button
-                key={phase.id}
-                type="button"
-                onClick={() => setSelected(phase.id)}
-                aria-pressed={selected === phase.id}
-                className={cn("hover:bg-muted focus-visible:ring-ring/40 flex h-11 w-full items-center gap-3 border-b px-3 text-left text-[14px] outline-none focus-visible:ring-2", selected === phase.id && "bg-muted")}
-              >
-                <span className="min-w-0 flex-1 truncate">{phase.name}</span>
-                <span className="text-subtle text-xs">{rangeLabel(start, end)}</span>
-              </button>
-            ))}
+        <div className="flex min-h-0 flex-1 flex-col gap-6 @min-[860px]/plan:flex-row">
+          <div className="min-w-0 flex-1">
+            {layout === "timeline" ? <Timeline plan={plan} habits={habits} today={today} tone={toneClass(goal)} selected={selected} onSelect={setSelected} /> : null}
           </div>
-          <aside aria-label="Plan details" className="@min-[860px]:w-80 @min-[860px]:shrink-0">
+          <aside aria-label="Plan details" className="@min-[860px]/plan:w-80 @min-[860px]/plan:shrink-0">
             <PlanPanel goalId={goal.id} plan={plan} today={today} selected={selected} onSelect={setSelected} />
           </aside>
         </div>
