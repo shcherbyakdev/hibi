@@ -131,13 +131,17 @@ const MAX_YEARS = 10;
 const exists = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && toISODate(fromISODate(s)) === s;
 const yearsFrom = (s: string, n: number) => `${String(Number(s.slice(0, 4)) + n).padStart(4, "0")}${s.slice(4)}`;
 
+/** For date inputs; what was typed is still checked by datesError. */
+export const dateLimits = (today: string) => ({ min: yearsFrom(today, -MAX_YEARS), max: yearsFrom(today, MAX_YEARS) });
+
 /** Why these dates can't be saved, or null. The server refuses bad ones and
     the row would then vanish from the device, so ask here first. */
 export function datesError({ starts_on, ends_on }: Dates, today: string): string | null {
   if (!ends_on || starts_on === "") return "Pick a date";
+  const { min, max } = dateLimits(today);
   for (const d of starts_on === null ? [ends_on] : [starts_on, ends_on]) {
     // The range first: JS reads years below 100 as 19xx.
-    if (d < yearsFrom(today, -MAX_YEARS) || d > yearsFrom(today, MAX_YEARS)) return "Pick a date within 10 years";
+    if (d < min || d > max) return "Pick a date within 10 years";
     if (!exists(d)) return `No such date: ${d}`;
   }
   return starts_on !== null && starts_on > ends_on ? "Ends before it starts" : null;

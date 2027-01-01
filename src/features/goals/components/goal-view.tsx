@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TONES, toneClass, type ToneKey } from "@/lib/tone";
 import { AddNamed, InlineName } from "@/components/shared/inline-name";
+import { DraftTextarea } from "@/components/shared/draft-textarea";
 import { Schedule } from "@/features/routines/components/schedule";
 import { useGoalRoutines, useRoutineActions } from "@/features/routines/use-routines";
 import { GroupHeader } from "@/features/planner/components/planner-board";
@@ -71,7 +72,16 @@ export function GoalView({ id }: { id: string }) {
           <ContributionGrid counts={counts} today={today} weeks={53} tone={toneClass(goal)} />
         </div>
 
-        <Notes key={goal.id} goal={goal} />
+        <DraftTextarea
+          key={goal.id}
+          value={goal.notes}
+          onSave={(notes) => void actions.edit(goal, { notes })}
+          label="Goal notes"
+          maxLength={20000}
+          rows={2}
+          placeholder="Why this matters"
+          className="px-3 text-[14px]"
+        />
 
         <QuickAdd place={{ plan_scope: "day", plan_date: today }} goalId={goal.id} placeholder="Add a step for today" className="h-11 gap-3 px-3 text-[14px]" />
 
@@ -213,45 +223,6 @@ function TaskList({ title, items, today }: { title: string; items: Item[]; today
         <ItemRow key={i.id} item={i} today={today} showPlace density="minimal" />
       ))}
     </section>
-  );
-}
-
-/** Why this goal matters. Saves as you pause typing, on blur and on
-    leaving the page. While not being edited it shows the synced value, so
-    an edit from another device appears (and isn't overwritten by a blur). */
-function Notes({ goal }: { goal: Goal }) {
-  const actions = useGoalActions();
-  const [draft, setDraft] = React.useState<string | null>(null); // null = not editing
-  const latest = React.useRef({ goal, draft });
-  React.useEffect(() => {
-    latest.current = { goal, draft };
-    if (draft === null || draft === goal.notes) return;
-    const t = setTimeout(() => void actions.edit(goal, { notes: draft }), 600);
-    return () => clearTimeout(t);
-  }, [draft, goal, actions]);
-  // Unmount: flush the last keystrokes.
-  React.useEffect(
-    () => () => {
-      const { goal, draft } = latest.current;
-      if (draft !== null && draft !== goal.notes) void actions.edit(goal, { notes: draft });
-    },
-    [actions],
-  );
-  return (
-    <textarea
-      value={draft ?? goal.notes}
-      maxLength={20000}
-      rows={2}
-      placeholder="Why this matters"
-      aria-label="Goal notes"
-      onFocus={() => setDraft(goal.notes)}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        if (draft !== null && draft !== goal.notes) void actions.edit(goal, { notes: draft });
-        setDraft(null);
-      }}
-      className="placeholder:text-subtle field-sizing-content resize-none bg-transparent px-3 text-[14px] outline-none"
-    />
   );
 }
 
