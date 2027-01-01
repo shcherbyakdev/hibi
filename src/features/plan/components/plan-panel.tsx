@@ -47,7 +47,7 @@ export function NowPanel({ goalId, plan, today, onSelect }: { goalId: string; pl
 }
 
 /** One phase, to read and edit. `onBack` where it takes NowPanel's place. */
-export function PhasePanel({ entry, today, onBack }: { entry: PlanPhase; today: string; onBack?: () => void }) {
+export function PhasePanel({ plan, entry, today, onBack }: { plan: Plan; entry: PlanPhase; today: string; onBack?: () => void }) {
   const actions = usePlanActions();
   const { phase, blocks } = entry;
   const checkpoints = blocks.filter(isCheckpoint);
@@ -85,11 +85,11 @@ export function PhasePanel({ entry, today, onBack }: { entry: PlanPhase; today: 
       </div>
       <div>
         {checkpoints.length ? <BlockList title="Checkpoints" blocks={checkpoints} today={today} /> : null}
-        <AddNamed label="Add a checkpoint" maxLength={500} className="px-3" onAdd={(title) => void actions.addBlock(entry, title, today, true)} />
+        <AddNamed label="Add a checkpoint" maxLength={500} className="px-3" onAdd={(title) => void actions.addBlock(plan, entry, title, today, true)} />
       </div>
       <div>
         <BlockList title="Blocks" blocks={blocks.filter((b) => !isCheckpoint(b))} today={today} />
-        <AddNamed label="Add a block" maxLength={500} className="px-3" onAdd={(title) => void actions.addBlock(entry, title, today)} />
+        <AddNamed label="Add a block" maxLength={500} className="px-3" onAdd={(title) => void actions.addBlock(plan, entry, title, today)} />
       </div>
     </div>
   );

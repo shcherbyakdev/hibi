@@ -29,9 +29,9 @@ export type PlanPhase = { phase: Phase; blocks: Block[]; start: string | null; e
 /** `orphans`: blocks whose phase was deleted on another device. */
 export type Plan = { phases: PlanPhase[]; orphans: Block[] };
 
-/** Phases in date order; undated ones last, as they were added. Phases
-    pasted together share a created_at, so their names (often numbered)
-    settle a tie. */
+/** Phases in date order; undated ones last. A tie (a parallel phase starts
+    with the one above it) goes by when they were added. Ones added in the same
+    millisecond, before stamps counted up (mutate.ts), go by name. */
 export function buildPlan(phases: Phase[], blocks: Block[]): Plan {
   const byPhase = new Map(phases.map((p) => [p.id, [] as Block[]]));
   const orphans: Block[] = [];
@@ -161,9 +161,13 @@ export function datesError({ starts_on, ends_on }: Dates, today: string): string
   return starts_on !== null && starts_on > ends_on ? "Ends before it starts" : null;
 }
 
-/** A new block: a week from the day after the phase's last one, not in the past. */
-export function nextBlockDates(phase: PlanPhase, today: string): Dates {
-  const next = phase.end ? addDays(phase.end, 1) : today;
+/** A new block: a week from the day after the phase's last one, not in the
+    past. An empty phase continues the plan, after its last main or optional
+    block; a parallel one starts with the plan. */
+export function nextBlockDates(plan: Plan, { phase, end }: PlanPhase, today: string): Dates {
+  const ends = phase.kind === "parallel" ? [] : plan.phases.flatMap((p) => (p.phase.kind !== "parallel" && p.end) || []);
+  const last = end ?? ends.sort().at(-1);
+  const next = last ? addDays(last, 1) : (plan.phases[0]?.start ?? today);
   const starts_on = next > today ? next : today;
   return { starts_on, ends_on: addDays(starts_on, 6) };
 }

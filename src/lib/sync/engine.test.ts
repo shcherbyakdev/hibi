@@ -72,7 +72,7 @@ describe("sync engine (memory transport)", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const phases: string[] = [];
     engine.subscribe(() => phases.push(engine.getPhase()));
-    // Goals and the cursors (meta) aren't part of it, as when a plan is pasted.
+    // Goals and the cursors (meta) aren't part of it, as when a plan is created.
     await db.transaction("rw", db.items, db.outbox, async () => {
       for (let i = 0; i < 5; i++) await m.insert("items", newItem(`Block ${i}`));
     });

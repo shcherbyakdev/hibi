@@ -4,8 +4,10 @@ import { ITEM_PLAN_DEFAULTS, LocalDb, ROUTINE_PLAN_DEFAULTS, type Goal, type Ite
 import { createMutations, type Mutations } from "@/lib/sync/mutate";
 import { removeGoal } from "@/features/goals/remove-goal";
 import { createPlanActions, readDayPlan } from "./actions";
+import { ensureCopies } from "@/features/routines/generate";
+import { isLive } from "@/features/items/model";
 import { buildPlan, isBlock, type Block } from "./model";
-import { parsePlan } from "./paste";
+import { readOutline } from "./outline";
 
 const USER = "00000000-0000-4000-8000-000000000001";
 const TODAY = "2027-03-10";
@@ -55,13 +57,14 @@ describe("phases and blocks", () => {
   it("adds blocks and checkpoints after what the phase has", async () => {
     const p = await phase();
     await addBlock(p, "2027-03-01", "2027-03-14");
-    const [entry] = (await current()).phases;
-    expect(await item((await plan.addBlock(entry, " Knots ", TODAY))!)).toMatchObject({
+    const now = await current();
+    const [entry] = now.phases;
+    expect(await item((await plan.addBlock(now, entry, " Knots ", TODAY))!)).toMatchObject({
       title: "Knots", phase_id: p.id, goal_id: goal.id, starts_on: "2027-03-15", ends_on: "2027-03-21", plan_scope: null, plan_date: null, sort_key: "a0", status: "todo",
     });
-    expect(await item((await plan.addBlock(entry, "Test", TODAY, true))!)).toMatchObject({ starts_on: null, ends_on: "2027-03-15" });
-    expect((await item((await plan.addBlock(entry, "x".repeat(600), TODAY))!)).title.length).toBe(500);
-    expect(await plan.addBlock(entry, "  ", TODAY)).toBeNull();
+    expect(await item((await plan.addBlock(now, entry, "Test", TODAY, true))!)).toMatchObject({ starts_on: null, ends_on: "2027-03-15" });
+    expect((await item((await plan.addBlock(now, entry, "x".repeat(600), TODAY))!)).title.length).toBe(500);
+    expect(await plan.addBlock(now, entry, "  ", TODAY)).toBeNull();
   });
 
   it("refuses dates the server would refuse", async () => {
@@ -127,45 +130,60 @@ describe("when life happens", () => {
   });
 });
 
-describe("pasting a plan", () => {
-  const text = "# Basics\nResult: a trip\n2027-03-08..2027-03-14 Knots\n  Guide https://example.com\n  slowly\n2027-03-20 Test\n# Reading (parallel)\n* 2027-03-15 Long run\n  easy pace";
-
-  it("keeps the weekly habits a goal already has when its plan is pasted again", async () => {
-    const d = parsePlan("# A\n2027-03-08 X\n* Row\n* Swim", TODAY);
-    await plan.paste(goal.id, parsePlan("# A\n2027-03-08 X\n* Row", TODAY));
-    for (const p of await db.phases.toArray()) await m.remove("phases", p.id);
-    expect(await plan.paste(goal.id, d)).toBe(true);
-    expect((await db.routines.toArray()).map((r) => r.title).sort()).toEqual(["Row", "Swim"]);
-    for (const p of await db.phases.toArray()) await m.remove("phases", p.id);
-    expect(await plan.paste(goal.id, { ...d, phases: [] })).toBe(false); // nothing new
+describe("creating a plan", () => {
+  const text = "Basics\n\tResult: a trip\n\tKnots 1w\n\t\tGuide https://example.com\n\t\tslowly\n\tCheckpoint: test\nReading (parallel)\nLong run, every week\n\teasy pace";
+  const draft = (t: string) => readOutline(t, "2027-03-08", goal.name, TODAY).draft;
+  const live = async () => ({
+    phases: (await db.phases.toArray()).filter(isLive).map((p) => p.name),
+    items: (await db.items.toArray()).filter(isLive).map((i) => i.title),
+    routines: (await db.routines.toArray()).filter(isLive).map((r) => r.title),
   });
 
-  it("writes phases, blocks, checkpoints and habits, linked", async () => {
-    expect(await plan.paste(goal.id, parsePlan(text, TODAY))).toBe(true);
+  it("writes phases, blocks, checkpoints and habits, linked and in order", async () => {
+    expect(await plan.create(goal.id, draft(text))).not.toBeNull();
     const { phases, orphans } = await current();
     expect(orphans).toEqual([]);
     expect(phases.map((p) => [p.phase.name, p.phase.kind, p.phase.result, p.phase.goal_id])).toEqual([["Basics", "main", "a trip", goal.id], ["Reading", "parallel", "", goal.id]]);
     expect(phases[0].blocks).toMatchObject([
       { title: "Knots", starts_on: "2027-03-08", ends_on: "2027-03-14", notes: "slowly", sources: "Guide https://example.com", goal_id: goal.id, plan_scope: null },
-      { title: "Test", starts_on: null, ends_on: "2027-03-20" },
+      { title: "Test", starts_on: null, ends_on: "2027-03-14" },
     ]);
-    expect(await db.routines.toArray()).toMatchObject([{ title: "Long run", cadence: "week", days: 2, starts_on: "2027-03-15", sources: "easy pace", goal_id: goal.id }]);
+    expect(await db.routines.toArray()).toMatchObject([{ title: "Long run", cadence: "week", days: 2, starts_on: "2027-03-08", sources: "easy pace", goal_id: goal.id }]);
   });
 
-  it("adds a plan once", async () => {
-    const d = parsePlan(text, TODAY);
-    expect((await Promise.all([plan.paste(goal.id, d), plan.paste(goal.id, d)])).sort()).toEqual([false, true]);
-    expect(await db.phases.count()).toBe(2);
-    const before = await queued();
-    expect(await plan.paste(goal.id, d)).toBe(false);
-    expect(await queued()).toBe(before);
+  it("keeps phases that start together in the order they were written", async () => {
+    await plan.create(goal.id, draft("Zero\nYoga (parallel)\nArt (parallel)\nMusic (parallel)"));
+    expect((await current()).phases.map((p) => p.phase.name)).toEqual(["Zero", "Yoga", "Art", "Music"]);
   });
 
-  it("refuses a draft with errors, or an empty one", async () => {
+  it("creates a plan once", async () => {
+    const d = draft(text);
+    const made = await Promise.all([plan.create(goal.id, d), plan.create(goal.id, d)]);
+    expect(made.filter(Boolean)).toHaveLength(1);
     const before = await queued();
-    expect(await plan.paste(goal.id, parsePlan(text + "\nhello", TODAY))).toBe(false);
-    expect(await plan.paste(goal.id, parsePlan("", TODAY))).toBe(false);
-    expect(await queued()).toBe(before);
+    expect(await plan.create(goal.id, d)).toBeNull();
+    expect(await plan.create((await addGoal("Other")).id, draft(""))).toBeNull(); // nothing in it
+    expect(await queued()).toBe(before + 1); // the other goal
+  });
+
+  it("undoes all of it, with the copies its habits made, and can be made again", async () => {
+    await task({ title: "Mine" });
+    const undo = (await plan.create(goal.id, draft(text)))!;
+    await ensureCopies(db, m, TODAY, 1);
+    expect((await live()).items.sort()).toEqual(["Knots", "Long run", "Mine", "Reading", "Test"]);
+    await undo();
+    expect(await live()).toEqual({ phases: [], items: ["Mine"], routines: [] });
+    expect(await plan.create(goal.id, draft(text))).not.toBeNull();
+    expect((await live()).routines).toEqual(["Long run"]);
+  });
+
+  it("keeps the weekly habits the goal already has, also when undone", async () => {
+    await plan.create(goal.id, draft("A\nRow, every week"));
+    for (const p of await db.phases.toArray()) await plan.removePhase(p);
+    const undo = (await plan.create(goal.id, draft("A\nRow, every week\nSwim, every week")))!;
+    expect((await live()).routines.sort()).toEqual(["Row", "Swim"]);
+    await undo();
+    expect((await live()).routines).toEqual(["Row"]);
   });
 });
 

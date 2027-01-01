@@ -31,15 +31,19 @@ export function createMutations(db: LocalDb, userId: string, kick: () => void) {
       await db.outbox.add({ table, id });
       return true;
     });
-    // Several writes may share a caller's transaction (removeGoal, a pasted
+    // Several writes may share a caller's transaction (removeGoal, a new
     // plan). The engine must not run inside it: its own reads would fail there.
     if (written) Dexie.ignoreTransaction(kick);
   }
 
+  let last: string | undefined;
+
   return {
+    /** Never two in one millisecond: lists sorted by created_at keep the order
+        their rows were added in. */
     insert<T extends SyncedTable>(table: T, row: NewRow<T>): Promise<string> {
       const id = row.id ?? crypto.randomUUID();
-      const now = nextStamp();
+      const now = (last = nextStamp(last));
       return write(table, id, () => ({ ...row, id, user_id: userId, created_at: now, updated_at: now, synced_at: NEVER, deleted_at: null }) as unknown as RowOf<T>).then(() => id);
     },
 

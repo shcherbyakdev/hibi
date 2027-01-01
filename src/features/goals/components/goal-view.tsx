@@ -31,6 +31,7 @@ import { usePrefs } from "@/lib/prefs";
 import { isCheckpoint, plural } from "@/features/plan/model";
 import { usePlan } from "@/features/plan/use-plan";
 import { PlanView } from "@/features/plan/components/plan-view";
+import { loadOutline, saveOutline } from "@/features/plan/outline-store";
 import { useGoal, useGoalActions, useGoalItems } from "../use-goals";
 import { ContributionGrid } from "./contribution-grid";
 import { GoalStats } from "./goals-page";
@@ -40,6 +41,7 @@ const RECENT = 10;
 export function GoalView({ id }: { id: string }) {
   const goal = useGoal(id);
   const items = useGoalItems(id);
+  const plan = usePlan(id)?.plan;
   const today = useToday();
   const { weekStart } = usePrefs();
   const actions = useGoalActions();
@@ -77,7 +79,10 @@ export function GoalView({ id }: { id: string }) {
       {header}
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
         <div className="flex flex-col gap-1 px-3">
-          {name}
+          <div className="flex items-start justify-between gap-3">
+            {name}
+            {plan && !plan.phases.length ? <PlanIt key={goal.id} goal={goal} fresh={!items.length} /> : null}
+          </div>
           <GoalStats goal={goal} counts={counts} today={today} />
         </div>
 
@@ -132,6 +137,17 @@ function LayoutSwitch({ goal }: { goal: Goal }) {
         </button>
       ))}
     </div>
+  );
+}
+
+/** Opens the outline, in the view that will show its plan. */
+function PlanIt({ goal, fresh }: { goal: Goal; fresh: boolean }) {
+  const actions = useGoalActions();
+  const [begun] = React.useState(() => !!loadOutline(goal.id).text);
+  return (
+    <Button size="sm" variant={fresh || begun ? "default" : "outline"} className="pointer-coarse:h-11" onClick={() => void actions.edit(goal, { layout: "timeline" })}>
+      {begun ? "Continue the plan" : "Plan it"}
+    </Button>
   );
 }
 
@@ -298,6 +314,7 @@ function GoalMenu({ goal, taskCount }: { goal: Goal; taskCount: number }) {
               onClick={() => {
                 setConfirming(false);
                 void actions.remove(goal);
+                saveOutline(goal.id, { text: "", start: null });
                 router.push("/goals");
               }}
             >

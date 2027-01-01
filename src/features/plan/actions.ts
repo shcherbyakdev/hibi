@@ -5,7 +5,7 @@ import { bySortKey, isLive, isOpen, keyBetween, parseQuickTitle } from "@/featur
 import { addDays, startOfWeek } from "@/features/planner/periods";
 import { habitWeek, WEEKLY_DAYS } from "@/features/routines/model";
 import { datesError, isBlock, nextBlockDates, onDay, pushed, type Block, type Dates, type Plan, type PlanPhase } from "./model";
-import type { Draft } from "./paste";
+import type { Draft } from "./outline";
 
 export type Undo = () => Promise<void>;
 
@@ -60,10 +60,10 @@ export function createPlanActions(db: LocalDb, m: Mutations) {
         return () => inOne(async () => void (await Promise.all(open.map((b) => m.update("items", b.id, { status: b.status })))));
       }),
 
-    async addBlock(p: PlanPhase, title: string, today: string, checkpoint = false): Promise<string | null> {
+    async addBlock(plan: Plan, p: PlanPhase, title: string, today: string, checkpoint = false): Promise<string | null> {
       const t = title.trim().slice(0, 500);
       if (!t) return null;
-      const d = nextBlockDates(p, today);
+      const d = nextBlockDates(plan, p, today);
       return m.insert("items", blockRow(p.phase, { title: t, ...(checkpoint ? { starts_on: null, ends_on: d.starts_on! } : d) }));
     },
 
@@ -98,22 +98,30 @@ export function createPlanActions(db: LocalDb, m: Mutations) {
       });
     },
 
-    /** Adds a parsed plan (paste.ts), all of it or nothing. False if it has
-        errors or nothing new to add, or the goal has a plan already: a second
-        click finds the first one's phases. */
-    paste: (goalId: string, d: Draft): Promise<boolean> =>
+    /** Saves an outline's plan (outline.ts), all of it or nothing. Null if it
+        has no phases, or the goal has some already: a second click finds the
+        first one's. */
+    create: (goalId: string, d: Draft): Promise<Undo | null> =>
       inOne(async () => {
-        // Deleting a plan's phases leaves its habits, so pasting a corrected one finds them here.
+        // Deleting a plan's phases leaves its habits, so a new plan finds them here.
         const have = new Set((await db.routines.filter((r) => isLive(r) && r.goal_id === goalId && r.cadence === "week").toArray()).map((r) => r.title));
         const habits = d.habits.filter((h) => !have.has(h.title));
-        if (d.errors.length || !(d.phases.length || habits.length)) return false;
-        if ((await db.phases.where("goal_id").equals(goalId).toArray()).some(isLive)) return false;
+        if (!d.phases.length || (await db.phases.where("goal_id").equals(goalId).toArray()).some(isLive)) return null;
+        const made: Array<["phases" | "items" | "routines", string]> = [];
         for (const { blocks, ...p } of d.phases) {
           const phase = { id: await m.insert("phases", { goal_id: goalId, ...p }), goal_id: goalId };
-          for (const b of blocks) await m.insert("items", blockRow(phase, b));
+          for (const b of blocks) made.push(["items", await m.insert("items", blockRow(phase, b))]);
+          made.push(["phases", phase.id]);
         }
-        for (const h of habits) await m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, ...h, cadence: "week", days: WEEKLY_DAYS, priority: 0, goal_id: goalId });
-        return true;
+        for (const h of habits) made.push(["routines", await m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, ...h, cadence: "week", days: WEEKLY_DAYS, priority: 0, goal_id: goalId })]);
+        return () =>
+          inOne(async () => {
+            const ids = made.flatMap(([table, id]) => (table === "routines" ? [id] : []));
+            // This week's copies are made at once; one ticked already stays.
+            const copies = await db.items.where("routine_id").anyOf(ids).filter((i) => isLive(i) && isOpen(i)).primaryKeys();
+            for (const id of copies) await m.remove("items", id);
+            for (const [table, id] of made) await m.remove(table, id);
+          });
       }),
 
     /** Moves what's left of the plan (model.ts, pushed). */
