@@ -132,6 +132,6 @@ export async function readDayPlan(db: LocalDb, date: string, today: string, week
   const onDate = steps.filter((s) => isLive(s) && s.plan_scope === "day" && s.plan_date === date).sort(bySortKey);
   return {
     blocks: joined.map((e) => ({ ...e, steps: onDate.filter((s) => s.parent_id === e.block.id) })),
-    habits: week.filter((i) => isLive(i) && i.routine_id).sort(bySortKey),
+    habits: week.filter((i) => isLive(i) && i.routine_id && i.status !== "dropped").sort(bySortKey),
   };
 }

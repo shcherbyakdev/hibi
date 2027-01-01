@@ -8,6 +8,8 @@ import { QuickAdd } from "@/features/items/components/quick-add";
 import { ItemRow } from "@/features/items/components/item-row";
 import { usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
+import { useDayPlan } from "@/features/plan/use-plan";
+import { FromPlan } from "@/features/plan/components/from-plan";
 import { addDays, label, periodOf } from "../periods";
 import { PICK_LABELS, pickSources, type PickSource } from "../pick";
 import { DateNav } from "./date-nav";
@@ -16,7 +18,8 @@ import { GroupHeader, PlannerBoard } from "./planner-board";
 export function DayView({ date, today, go }: { date: string; today: string; go: (d: string) => void }) {
   const place: Place = { plan_scope: "day", plan_date: date };
   const isToday = date === today;
-  const items = usePlanned("day", date);
+  const planned = usePlanned("day", date);
+  const plan = useDayPlan(date, today);
   // Overdue and "Pick for today" show on today only: it's where you plan from.
   const overdue = useOverdue(isToday ? today : null);
   const { weekStart } = usePrefs();
@@ -26,9 +29,12 @@ export function DayView({ date, today, go }: { date: string; today: string; go: 
   const inbox = useInbox();
   const actions = useItemActions();
   const [chosen, setChosen] = useState<PickSource | null>(null);
-  if (!items || !overdue || !week || !month || !goals || !inbox) return null;
+  if (!planned || !plan || !overdue || !week || !month || !goals || !inbox) return null;
 
-  const sources = isToday ? pickSources({ week, month, goals, inbox }) : [];
+  // Steps show under their block, in "From your plan"; weekly habits too.
+  const inPlan = new Set(plan.blocks.map((e) => e.block.id));
+  const items = planned.filter((i) => !i.parent_id || !inPlan.has(i.parent_id));
+  const sources = isToday ? pickSources({ week: week.filter((i) => !i.routine_id), month, goals, inbox }) : [];
   // The chosen source while it has tasks; otherwise the nearest one that does.
   const pick = sources.find((s) => s.source === chosen) ?? sources[0];
   const pickIds = new Set(pick?.items.map((i) => i.id));
@@ -84,8 +90,9 @@ export function DayView({ date, today, go }: { date: string; today: string; go: 
                 {list("overdue")}
               </section>
             ) : null}
+            <FromPlan plan={plan} date={date} today={today} />
             <section>
-              <GroupHeader count={open} className="px-3">{open ? "To do" : items.length ? "All done" : "Nothing planned"}</GroupHeader>
+              <GroupHeader count={open} className="px-3">{open ? "To do" : items.length ? "All done" : inPlan.size ? "To do" : "Nothing planned"}</GroupHeader>
               {list(placeId(place))}
               <QuickAdd place={place} className="h-11 gap-3 px-3 text-[14px]" />
             </section>

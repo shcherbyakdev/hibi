@@ -188,6 +188,11 @@ describe("readDayPlan", () => {
     expect((await readDayPlan(db, TODAY, TODAY, 1)).habits.map((i) => i.id)).toEqual([habit]);
     expect((await readDayPlan(db, TODAY, TODAY, 0)).habits.map((i) => i.id)).toEqual([habit]);
     expect((await readDayPlan(db, "2027-03-11", TODAY, 1)).habits).toEqual([]);
+    await m.update("items", habit, { status: "done", done_at: "2027-03-09T10:00:00Z" });
+    expect((await readDayPlan(db, TODAY, TODAY, 1)).habits.map((i) => i.id)).toEqual([habit]); // ticked, for the whole week
+    await m.update("items", habit, { status: "dropped", done_at: null });
+    expect((await readDayPlan(db, TODAY, TODAY, 1)).habits).toEqual([]); // not this week
+    await m.update("items", habit, { status: "todo" });
     await m.remove("items", habit);
     expect((await readDayPlan(db, TODAY, TODAY, 1)).habits).toEqual([]);
   });
