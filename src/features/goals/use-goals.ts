@@ -6,6 +6,7 @@ import type { Goal, Item } from "@/lib/sync/db";
 import { useSync } from "@/lib/sync/provider";
 import { bySortKey, isLive, keyBetween } from "@/features/items/model";
 import { nextTone } from "@/lib/tone";
+import { removeGoal } from "./remove-goal";
 
 export function useGoals(): Goal[] | undefined {
   const { db } = useSync();
@@ -58,18 +59,7 @@ export function useGoalActions() {
         }
         return m.update("goals", goal.id, patch);
       },
-      /** Soft-deletes the goal and its routines (no more daily copies);
-          its tasks stay, unlinked (the UI confirms). One transaction: the
-          mutations' own transactions nest in it, so a crash can't leave a
-          live goal half taken apart. */
-      remove: (goal: Goal) =>
-        db.transaction("rw", db.items, db.goals, db.routines, db.outbox, async () => {
-          const items = await db.items.where("goal_id").equals(goal.id).toArray();
-          for (const i of items) await m.update("items", i.id, { goal_id: null });
-          const routines = await db.routines.filter((r) => r.goal_id === goal.id && isLive(r)).toArray();
-          for (const r of routines) await m.remove("routines", r.id);
-          await m.remove("goals", goal.id);
-        }),
+      remove: (goal: Goal) => removeGoal(db, m, goal),
     }),
     [db, m],
   );

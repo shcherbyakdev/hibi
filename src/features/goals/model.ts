@@ -47,15 +47,17 @@ export function weekCount(counts: DayCounts, today: string, weekStart: 0 | 1): n
   return n;
 }
 
-/** A goal's open tasks, minus routine copies from past days: a missed
-    habit day is an empty cell, not another row to clear (as in Overdue). */
-export function openSteps<T extends Pick<Item, "status" | "routine_id" | "plan_date">>(items: T[], today: string): T[] {
-  return items.filter((i) => (i.status === "todo" || i.status === "doing") && !(i.routine_id && i.plan_date && i.plan_date < today));
+/** A goal's open tasks, minus routine copies from past days and weeks: a
+    missed habit is an empty cell, not another row to clear (as in Overdue).
+    Blocks of its plan have their own views (features/plan). */
+export function openSteps<T extends Pick<Item, "status" | "routine_id" | "plan_scope" | "plan_date" | "phase_id">>(items: T[], today: string): T[] {
+  const missed = (i: T) => i.routine_id && i.plan_date && (i.plan_scope === "week" ? addDays(i.plan_date, 6) : i.plan_date) < today;
+  return items.filter((i) => (i.status === "todo" || i.status === "doing") && !i.phase_id && !missed(i));
 }
 
 export const LANES = ["todo", "doing", "done"] as const;
 export type Lane = (typeof LANES)[number];
-type LaneItem = Pick<Item, "status" | "routine_id" | "plan_date" | "done_at" | "sort_key">;
+type LaneItem = Pick<Item, "status" | "routine_id" | "plan_scope" | "plan_date" | "phase_id" | "done_at" | "sort_key">;
 
 /** How far back the Done lane reaches; older done tasks live in the grid
     and "Done recently". ponytail: a fixed window, a "show all" if missed. */
@@ -63,7 +65,7 @@ const DONE_WINDOW_DAYS = 14;
 
 /** A goal's tasks as a board: To do and Doing in list order (missed routine
     days left out, as in openSteps), Done for the last two weeks, newest
-    first. Dropped tasks don't show. */
+    first. Dropped tasks and blocks of the plan don't show. */
 export function lanes<T extends LaneItem>(items: T[], today: string): Record<Lane, T[]> {
   const since = addDays(today, -DONE_WINDOW_DAYS);
   const open = openSteps(items, today).sort((a, b) => (a.sort_key < b.sort_key ? -1 : a.sort_key > b.sort_key ? 1 : 0));
@@ -71,7 +73,7 @@ export function lanes<T extends LaneItem>(items: T[], today: string): Record<Lan
     todo: open.filter((i) => i.status === "todo"),
     doing: open.filter((i) => i.status === "doing"),
     done: items
-      .filter((i) => i.status === "done" && i.done_at && toISODate(new Date(i.done_at)) >= since)
+      .filter((i) => i.status === "done" && !i.phase_id && i.done_at && toISODate(new Date(i.done_at)) >= since)
       .sort((a, b) => (a.done_at! < b.done_at! ? 1 : -1)),
   };
 }

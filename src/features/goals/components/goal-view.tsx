@@ -27,6 +27,8 @@ import type { GoalLayout } from "@/db/enums";
 import { QuickAdd } from "@/features/items/components/quick-add";
 import { dayCounts, laneMove, lanes, LANES, openSteps, weekCount, type Lane } from "../model";
 import { usePrefs } from "@/lib/prefs";
+import { isCheckpoint, plural } from "@/features/plan/model";
+import { usePlan } from "@/features/plan/use-plan";
 import { useGoal, useGoalActions, useGoalItems } from "../use-goals";
 import { ContributionGrid } from "./contribution-grid";
 import { GoalStats } from "./goals-page";
@@ -52,7 +54,7 @@ export function GoalView({ id }: { id: string }) {
     <div className="flex w-full flex-col gap-5">
       <PageActions>
         <LayoutSwitch goal={goal} />
-        <GoalMenu goal={goal} taskCount={items.length} />
+        <GoalMenu goal={goal} taskCount={items.filter((i) => !i.phase_id).length} />
       </PageActions>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
         <div className="flex flex-col gap-1 px-3">
@@ -256,7 +258,10 @@ function Notes({ goal }: { goal: Goal }) {
 function GoalMenu({ goal, taskCount }: { goal: Goal; taskCount: number }) {
   const actions = useGoalActions();
   const router = useRouter();
+  const plan = usePlan(goal.id)?.plan;
   const [confirming, setConfirming] = React.useState(false);
+  const blocks = plan?.phases.flatMap((p) => p.blocks).filter((b) => !isCheckpoint(b)).length ?? 0;
+  const gone = plan?.phases.length ? ` Its plan (${plural(plan.phases.length, "phase")}, ${plural(blocks, "block")}) is deleted too.` : "";
   return (
     <>
       <DropdownMenu>
@@ -287,7 +292,8 @@ function GoalMenu({ goal, taskCount }: { goal: Goal; taskCount: number }) {
           <DialogHeader>
             <DialogTitle>Delete “{goal.name}”?</DialogTitle>
             <DialogDescription>
-              {taskCount ? `Its ${taskCount} task${taskCount === 1 ? "" : "s"} will stay, no longer linked to a goal. Its routines stop and its progress grid is lost.` : "The goal and its routines will be deleted."}
+              {taskCount ? `Its ${plural(taskCount, "task")} will stay, no longer linked to a goal. Its routines stop and its progress grid is lost.` : "The goal and its routines will be deleted."}
+              {gone}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

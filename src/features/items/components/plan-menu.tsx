@@ -23,6 +23,13 @@ export function PlanMenuItems({ item, today }: { item: Item; today: string }) {
     ["Next month", { plan_scope: "month", plan_date: addMonths(thisMonth, 1) }],
   ];
   const isHere = (p: Place) => item.plan_scope === p.plan_scope && item.plan_date === p.plan_date;
+  const remove = (
+    <DropdownMenuItem variant="destructive" onClick={() => actions.remove(item)}>
+      Delete
+    </DropdownMenuItem>
+  );
+  // A block of a goal's plan has its own dates.
+  if (item.phase_id) return remove;
   return (
     <>
       <DropdownMenuGroup>
@@ -35,9 +42,7 @@ export function PlanMenuItems({ item, today }: { item: Item; today: string }) {
         {item.plan_scope ? <DropdownMenuItem onClick={() => actions.plan(item, INBOX)}>Unplan</DropdownMenuItem> : null}
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
-      <DropdownMenuItem variant="destructive" onClick={() => actions.remove(item)}>
-        Delete
-      </DropdownMenuItem>
+      {remove}
     </>
   );
 }

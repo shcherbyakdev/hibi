@@ -92,6 +92,7 @@ export function Shortcuts() {
         };
         const plan = (place: Place) => {
           handled();
+          if (item.phase_id) return; // a block has its own dates
           passFocus();
           void actions.plan(item, place);
         };

@@ -96,7 +96,7 @@ export function progress(plan: Plan): { done: number; total: number } {
   return { done: blocks.filter((b) => b.status === "done").length, total: blocks.length };
 }
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** The plan in one line, or null when there is nothing to say. */
 export function summary(plan: Plan, today: string): string | null {
