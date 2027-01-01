@@ -160,6 +160,12 @@ describe("progress and summary", () => {
     expect(summary(buildPlan([ph("m")], many(25, "m", () => done("2027-02-01"))), TODAY)).toBe("All 25 blocks done");
     expect(summary(buildPlan([ph("m")], many(1, "m", () => done("2027-02-01"))), TODAY)).toBe("All done");
   });
+  it("counts down to the last checkpoint still open", () => {
+    const two = (over: Partial<Block>) => summary(buildPlan([ph("m")], [bl("Mock", "m", null, "2027-03-24"), bl("Exam", "m", null, "2027-04-28", over)]), TODAY);
+    expect(two({})).toBe("7 weeks to Exam");
+    expect(two(done("2027-03-09"))).toBe("2 weeks to Mock");
+    expect(two({ status: "dropped" })).toBe("2 weeks to Mock");
+  });
   it("never says 0 of 0", () => {
     expect(summary(buildPlan([ph("m")], [bl("Exam", "m", null, "2027-03-31")]), TODAY)).toBe("3 weeks to Exam");
     expect(summary(buildPlan([ph("m")], [bl("Exam", "m", null, "2027-03-01")]), TODAY)).toBeNull();

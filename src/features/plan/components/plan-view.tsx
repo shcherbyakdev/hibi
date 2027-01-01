@@ -4,11 +4,11 @@ import * as React from "react";
 import type { Goal } from "@/lib/sync/db";
 import { toneClass } from "@/lib/tone";
 import { useLast } from "@/lib/use-last";
-import { useMd } from "@/lib/use-md";
+import { useMd } from "@/lib/use-media";
 import { AddNamed } from "@/components/shared/inline-name";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { pushPreview, summary } from "../model";
+import { pushed, summary } from "../model";
 import { usePlan, usePlanActions } from "../use-plan";
 import { Graph } from "./graph";
 import { PasteDialog } from "./paste-dialog";
@@ -19,6 +19,7 @@ import { Timeline } from "./timeline";
 /** Room for the panel beside the view. Same width as the @min-[860px]/plan
     queries in timeline.tsx. */
 const WIDE = 860;
+const SCROLL = "min-h-0 flex-1 overflow-y-auto overscroll-contain";
 
 /** A goal's plan. With room, it fills the window: the view stays put and the
     panel beside it scrolls. Without (a phone, the toolbox docked), the page
@@ -46,7 +47,7 @@ export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "g
           {name}
           {line ? <p className="text-muted-foreground text-[13px]">{line}</p> : null}
         </div>
-        {pushPreview(plan, 1, today).blocks ? (
+        {pushed(plan, 1, today).length ? (
           <Button variant="outline" size="sm" className="pointer-coarse:h-11" onClick={() => setPushing(true)}>
             Push plan later
           </Button>
@@ -65,8 +66,16 @@ export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "g
       {wide === null || (!plan.phases.length && !plan.orphans.length) ? null : wide ? (
         <div className="flex min-h-96 flex-1 gap-6">
           <div className="flex min-w-0 flex-1 flex-col">{layout === "graph" ? <Graph {...view} /> : <Timeline {...view} />}</div>
-          <aside key={phase?.phase.id} aria-label="Plan details" className="-mr-3 w-80 shrink-0 overflow-y-auto overscroll-contain">
-            {phase ? <PhasePanel entry={phase} today={today} onBack={() => setSelected(null)} /> : now}
+          <aside aria-label="Plan details" className="-mr-3 flex w-80 shrink-0 flex-col">
+            {/* Only hidden: on the way back it's there at once, where it was. */}
+            <div hidden={!!phase} className={SCROLL}>
+              {now}
+            </div>
+            {phase ? (
+              <div key={phase.phase.id} className={SCROLL}>
+                <PhasePanel entry={phase} today={today} onBack={() => setSelected(null)} />
+              </div>
+            ) : null}
           </aside>
         </div>
       ) : (

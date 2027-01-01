@@ -63,7 +63,7 @@ describe("layoutGraph", () => {
     expect(only.bounds.y).toBe(0);
     const optional = layoutGraph(phases([P5[0], "optional", [null, "2027-05-05"]], P6), []);
     expect(optional.nodes.map((n) => n.kind)).toEqual(["phase", "phase"]);
-    expect(optional.edges).toMatchObject([{ dashed: true }]);
+    expect(optional.edges).toEqual([]); // nothing they are an option to
     const plain = layoutGraph(phases(P3, P5), []); // no checkpoint to fork at
     expect([plain.nodes.length, plain.edges.length, plain.edges[0].dashed]).toEqual([2, 1, true]);
     expect(byId(layoutGraph(phases(["new", "main"], P1), []).nodes).get("new")!.x).toBe(262); // undated last

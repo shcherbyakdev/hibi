@@ -32,3 +32,7 @@ export function parseSources(text: string): Source[] {
       return { href, title: title || new URL(href).hostname.replace(/^www\./, "") };
     });
 }
+
+/** The address with every stray % written as %25. Browsers take "100%" as it
+    is; the Mac app's service (Go) refuses it. */
+export const escapePercent = (href: string) => href.replace(/%(?![\da-f]{2})/gi, "%25");

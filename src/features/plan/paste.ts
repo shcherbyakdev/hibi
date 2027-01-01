@@ -70,7 +70,8 @@ export function parsePlan(text: string, today: string): Draft {
     return null;
   };
 
-  text.split(/\r?\n/).forEach((raw, i) => {
+  // Some editors start a file with an invisible byte-order mark.
+  text.replace(/^\uFEFF/, "").split(/\r?\n/).forEach((raw, i) => {
     const message = raw.trim() ? read(raw.replace(/\s/g, " ")) : null;
     if (message) draft.errors.push({ line: i + 1, message });
   });

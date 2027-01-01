@@ -223,6 +223,15 @@ describe("readDayPlan", () => {
     expect((await readDayPlan(db, TODAY, TODAY, 1)).blocks).toEqual([]);
   });
 
+  it("shows one week's habits on the Sunday the first day of the week changes", async () => {
+    const r = await m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, title: "Row", priority: 0, goal_id: goal.id, days: 2, cadence: "week" });
+    const last = await task({ routine_id: r, plan_scope: "week", plan_date: "2027-03-07" }); // made under Sunday weeks
+    const next = await task({ routine_id: r, plan_scope: "week", plan_date: "2027-03-14" });
+    const on = async (day: string) => (await readDayPlan(db, day, day, 1)).habits.map((i) => i.id);
+    expect(await on("2027-03-14")).toEqual([last]);
+    expect(await on("2027-03-15")).toEqual([next]);
+  });
+
   it("brings this week's habits, today only", async () => {
     const r = await m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, title: "Long run", priority: 0, goal_id: goal.id, days: 2, cadence: "week" });
     const habit = await task({ routine_id: r, plan_scope: "week", plan_date: "2027-03-08" });

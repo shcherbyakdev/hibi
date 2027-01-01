@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ITEM_PLAN_DEFAULTS, LocalDb, ROUTINE_PLAN_DEFAULTS, type Routine } from "@/lib/sync/db";
 import { createMutations, type Mutations } from "@/lib/sync/mutate";
-import { ensureCopies } from "./generate";
+import { ensureCopies, setCadence } from "./generate";
 import { EVERY_DAY, GENERATED_STAMP, habitWeek, WEEKLY_DAYS } from "./model";
 
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -23,6 +23,38 @@ const daily = (over: Partial<Routine> = {}) => m.insert("routines", { ...ROUTINE
 /** A copy that is already there, planned for a week or a day. */
 const copy = (routine_id: string, plan_scope: "day" | "week", plan_date: string) =>
   m.insert("items", { ...ITEM_PLAN_DEFAULTS, title: "Long run", notes: "", status: "todo", priority: 0, plan_scope, plan_date, goal_id: null, routine_id, sort_key: "a0", done_at: null });
+
+describe("switching a routine from weekly to daily", () => {
+  const items = async () => (await db.items.toArray()).map((i) => [i.plan_scope, i.plan_date, i.status]);
+  const switched = async (r: string) => {
+    await setCadence(db, m, (await db.routines.get(r))!, "day", WED, MON);
+    await ensureCopies(db, m, WED, MON);
+  };
+
+  it("turns this week's open copy into today's", async () => {
+    const r = await weekly();
+    await ensureCopies(db, m, WED, MON);
+    await switched(r);
+    expect(await db.routines.get(r)).toMatchObject({ cadence: "day", days: EVERY_DAY });
+    expect(await items()).toEqual([["day", WED, "todo"]]);
+  });
+
+  it("leaves a ticked one, and last week's, where they are", async () => {
+    const r = await weekly();
+    await copy(r, "week", "2026-12-28");
+    await m.update("items", await copy(r, "week", "2027-01-04"), { status: "done", done_at: "2027-01-05T10:00:00Z" });
+    await switched(r);
+    expect((await items()).sort()).toEqual([["day", WED, "todo"], ["week", "2026-12-28", "todo"], ["week", "2027-01-04", "done"]]);
+  });
+
+  it("keeps today's copy when it goes back to weekly", async () => {
+    const r = await daily();
+    await ensureCopies(db, m, WED, MON);
+    await setCadence(db, m, (await db.routines.get(r))!, "week", WED, MON);
+    expect(await ensureCopies(db, m, WED, MON)).toBe(0);
+    expect(await items()).toEqual([["day", WED, "todo"]]);
+  });
+});
 
 describe("daily copies", () => {
   it("makes one a day, none before the first date", async () => {

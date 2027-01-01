@@ -46,6 +46,7 @@ describe("parsePlan", () => {
     expect(parsePlan(EXAMPLE.replaceAll("\n", "\r\n"), TODAY)).toEqual(plain);
     expect(parsePlan(EXAMPLE.replaceAll("\n  ", "\n\t"), TODAY)).toEqual(plain);
     expect(parsePlan(EXAMPLE.replaceAll(" ", "\u00a0"), TODAY)).toEqual(plain);
+    expect(parsePlan(`\uFEFF${EXAMPLE}`, TODAY)).toEqual(plain);
     for (const dash of ["–", "—", " – ", " - ", " .. ", "...", "…", " → ", "->", " to "]) expect(parsePlan(EXAMPLE.replace("..", dash), TODAY), dash).toEqual(plain);
   });
 

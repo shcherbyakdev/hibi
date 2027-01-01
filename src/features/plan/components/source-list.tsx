@@ -4,12 +4,12 @@ import { ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { IS_DESKTOP } from "@/lib/edition";
 import { cn } from "@/lib/utils";
-import { parseSources } from "../sources";
+import { escapePercent, parseSources } from "../sources";
 
 /** The Mac app's window has no browser around it: its service opens the
     address in the default one (desktop/update, /app/open). */
 async function openInBrowser(url: string) {
-  const res = await fetch("/app/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => null);
+  const res = await fetch("/app/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: escapePercent(url) }) }).catch(() => null);
   if (!res?.ok) toast.error("Couldn't open the link");
 }
 

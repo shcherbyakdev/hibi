@@ -119,8 +119,8 @@ export function summary(plan: Plan, today: string): string | null {
   if (wait > 0) return wait === 1 ? "Starts tomorrow" : `Starts in ${wait} days`;
 
   const { done, total } = progress(plan);
-  const last = counted(plan).flatMap((p) => p.blocks).filter(isCheckpoint).sort(byEnd).at(-1);
-  const left = last && isOpen(last) ? daysBetween(today, last.ends_on) : -1;
+  const last = counted(plan).flatMap((p) => p.blocks).filter((b) => isCheckpoint(b) && isOpen(b)).sort(byEnd).at(-1);
+  const left = last ? daysBetween(today, last.ends_on) : -1;
   const parts = [
     total === 0 ? null : done < total ? `${done} of ${plural(total, "block")} done` : total === 1 ? "All done" : `All ${total} blocks done`,
     left < 0 ? null : left === 0 ? `${last!.title} is today` : `${left < 7 ? plural(left, "day") : plural(Math.ceil(left / 7), "week")} to ${last!.title}`,

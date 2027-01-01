@@ -4,6 +4,7 @@ import * as React from "react";
 import type { Routine } from "@/lib/sync/db";
 import { cn } from "@/lib/utils";
 import { usePrefs } from "@/lib/prefs";
+import { useCoarse } from "@/lib/use-media";
 import { SEGMENTED_NAV_CLASS, segmentedItemClass } from "@/components/ui/segmented";
 import { useItemSheet } from "@/features/items/components/item-sheet";
 import { addDays, label, startOfWeek, toISODate } from "@/features/planner/periods";
@@ -14,8 +15,11 @@ import { useHabitWeeks } from "../use-plan";
 type Scale = "all" | "weeks";
 const SCALES: Array<[Scale, string]> = [["all", "Whole plan"], ["weeks", "Week by week"]];
 const WEEKS_PX = 21; // a day, "Week by week"
-const BAR_LINE = 35;
-const CHECKPOINT_LINE = 22;
+/** Heights in px: a line of bars, a line of checkpoints, the row around them,
+    and where the checkpoints start under the bars. For a finger every line is
+    44px, which the marks' ::after areas fill without overlapping. */
+const MOUSE = { bar: 35, checkpoint: 22, around: 17, under: 7 };
+const FINGER = { bar: 44, checkpoint: 44, around: 4, under: 13 };
 
 /** The name column: it stays put while the days scroll under it, and covers
     its row's border so the today line can't show through. */
@@ -127,11 +131,12 @@ export function Timeline({ plan, habits, today, tone, selected, onSelect }: { pl
     a line of their own below: over the bars, one would cover most of a
     one-week block next to it. */
 function Track({ range, blocks, today, tone, style }: { range: Range | null; blocks: Block[]; today: string; tone: string; style?: React.CSSProperties }) {
+  const line = useCoarse() ? FINGER : MOUSE;
   const bars = stack(blocks.filter((b) => !isCheckpoint(b)));
   const checkpoints = stack(blocks.filter(isCheckpoint));
-  const under = bars.length ? 7 + bars.length * BAR_LINE : 14;
-  const top = new Map([...bars.flatMap((line, i) => line.map((b) => [b.id, 10 + i * BAR_LINE] as const)), ...checkpoints.flatMap((line, i) => line.map((b) => [b.id, under + i * CHECKPOINT_LINE] as const))]);
-  const height = Math.max(52, 17 + bars.length * BAR_LINE + checkpoints.length * CHECKPOINT_LINE);
+  const under = bars.length ? line.under + bars.length * line.bar : 14;
+  const top = new Map([...bars.flatMap((on, i) => on.map((b) => [b.id, 10 + i * line.bar] as const)), ...checkpoints.flatMap((on, i) => on.map((b) => [b.id, under + i * line.checkpoint] as const))]);
+  const height = Math.max(52, line.around + bars.length * line.bar + checkpoints.length * line.checkpoint);
   return (
     <div className={cn("relative mr-3.5 flex-1", tone)} style={{ ...style, height }}>
       {range && blocks.length ? (
@@ -155,7 +160,7 @@ function Mark({ block: b, range, top, state }: { block: Block; range: Range; top
 
   if (isCheckpoint(b))
     return (
-      <button {...common} aria-label={`Checkpoint: ${text}`} className={cn("group/mark absolute z-2 flex size-6 -translate-x-1/2 items-center justify-center rounded-md", focus)} style={{ left: pct(end), top }}>
+      <button {...common} aria-label={`Checkpoint: ${text}`} className={cn("group/mark absolute z-2 flex size-6 -translate-x-1/2 items-center justify-center rounded-md pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5", focus)} style={{ left: pct(end), top }}>
         <span
           className={cn(
             "bg-background group-hover/mark:border-foreground size-3.25 rotate-45 rounded-[1px] border-[1.5px]",
@@ -172,7 +177,7 @@ function Mark({ block: b, range, top, state }: { block: Block; range: Range; top
       aria-label={text}
       // The ::after widens a one-day bar's click area; the bar stays true to its dates.
       className={cn(
-        "hover:border-foreground/60 @container/bar absolute z-1 h-7.5 min-w-1.5 rounded-[2px] border text-[12px] leading-7 after:absolute after:inset-y-0 after:-inset-x-0.5 hover:z-2 focus-visible:z-2",
+        "hover:border-foreground/60 @container/bar absolute z-1 h-7.5 min-w-1.5 rounded-[2px] border text-[12px] leading-7 after:absolute after:inset-y-0 after:-inset-x-0.5 pointer-coarse:after:-inset-y-2 hover:z-2 focus-visible:z-2",
         BAR[state],
         focus,
       )}
