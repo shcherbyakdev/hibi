@@ -81,3 +81,28 @@ it("a second sign-in never puts an old Mac copy over a newer account edit", asyn
   expect(cloud.rows("items").find((r) => r.id === id)?.title).toBe("Edited on the web");
   await waitFor(async () => (await again.db.items.get(id))?.title === "Edited on the web");
 });
+
+it("queues a whole table at once, so no step is pushed while its block is still being read", async () => {
+  const mac = createMemoryServer();
+  const block = crypto.randomUUID();
+  const row = (id: string, parent_id: string | null) => ({ ...item(id, null), id, parent_id, user_id: LOCAL_USER_ID, updated_at: "2026-11-15T10:00:00.000Z", synced_at: "", deleted_at: null });
+  await mac.transport().upsert("items", Array.from({ length: 501 }, () => row(crypto.randomUUID(), block)));
+  await mac.transport().upsert("items", [row(block, null)]);
+
+  const db = new LocalDb(`merge-${crypto.randomUUID()}`);
+  const source = mac.transport();
+  const queuedAtPage: number[] = [];
+  const taken = await mergeLocal(
+    db,
+    {
+      pull: async (table, from, limit) => {
+        if (table === "items") queuedAtPage.push(await db.outbox.count());
+        return source.pull(table, from, limit);
+      },
+    },
+    ACCOUNT,
+  );
+  expect(queuedAtPage).toEqual([0, 0]);
+  expect(taken).toBe(502);
+  expect(await db.outbox.count()).toBe(502);
+});

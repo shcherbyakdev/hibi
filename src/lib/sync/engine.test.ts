@@ -43,6 +43,30 @@ describe("sync engine (memory transport)", () => {
     expect(server.rows("items").map((r) => r.id)).toEqual([id]);
   });
 
+  it("pushes blocks before their steps, however they were queued", async () => {
+    const server = createMemoryServer({
+      refuse: (table, row, batch) =>
+        table === "items" && row.parent_id && ![...server.rows("items"), ...batch].some((r) => r.id === row.parent_id)
+          ? { code: "23503", message: "items_parent_owner_fk" }
+          : null,
+    });
+    const db = new LocalDb(`unit-${crypto.randomUUID()}`);
+    const rejected: Rejection[] = [];
+    const engine = createSyncEngine({ db, transport: server.transport(), onReject: (r) => rejected.push(r) });
+    engines.push(engine);
+    // More steps than fit one page, all queued before their block.
+    const quiet = createMutations(db, USER, () => {});
+    const block = crypto.randomUUID();
+    await db.transaction("rw", db.items, db.outbox, async () => {
+      for (let i = 0; i < 501; i++) await quiet.insert("items", { ...newItem(`Step ${i}`), parent_id: block });
+      await quiet.insert("items", { ...newItem("Block"), id: block });
+    });
+    engine.start();
+    await waitFor(async () => engine.getPhase() === "idle" && (await db.outbox.count()) === 0);
+    expect(rejected).toEqual([]);
+    expect(server.rows("items").length).toBe(502);
+  });
+
   it("rejects only the bad row", async () => {
     const { server, db, engine, rejected } = setup();
     // Queue both before the engine runs, so they go up as one batch.
