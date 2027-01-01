@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { waitFor } from "@/test/supabase";
 import { ITEM_PLAN_DEFAULTS, LocalDb } from "./db";
 import { createSyncEngine, type Rejection, type SyncEngine } from "./engine";
@@ -65,6 +65,23 @@ describe("sync engine (memory transport)", () => {
     await waitFor(async () => engine.getPhase() === "idle" && (await db.outbox.count()) === 0);
     expect(rejected).toEqual([]);
     expect(server.rows("items").length).toBe(502);
+  });
+
+  it("isn't pulled into a transaction that groups several writes", async () => {
+    const { server, db, engine, m } = setup();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const phases: string[] = [];
+    engine.subscribe(() => phases.push(engine.getPhase()));
+    // Goals and the cursors (meta) aren't part of it, as when a plan is pasted.
+    await db.transaction("rw", db.items, db.outbox, async () => {
+      for (let i = 0; i < 5; i++) await m.insert("items", newItem(`Block ${i}`));
+    });
+    await waitFor(() => server.rows("items").length === 5);
+    await waitFor(async () => engine.getPhase() === "idle" && (await db.outbox.count()) === 0);
+    const errors = logged.mock.calls;
+    logged.mockRestore();
+    expect(errors).toEqual([]);
+    expect(phases).not.toContain("offline");
   });
 
   it("rejects only the bad row", async () => {

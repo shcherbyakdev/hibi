@@ -1,3 +1,4 @@
+import Dexie from "dexie";
 import type { LocalDb, RowOf, SyncedTable } from "./db";
 
 type SyncFields = "user_id" | "created_at" | "updated_at" | "synced_at" | "deleted_at";
@@ -30,7 +31,9 @@ export function createMutations(db: LocalDb, userId: string, kick: () => void) {
       await db.outbox.add({ table, id });
       return true;
     });
-    if (written) kick();
+    // Several writes may share a caller's transaction (removeGoal, a pasted
+    // plan). The engine must not run inside it: its own reads would fail there.
+    if (written) Dexie.ignoreTransaction(kick);
   }
 
   return {
