@@ -10,6 +10,7 @@ import { usePrefs } from "@/lib/prefs";
 import { useToday } from "@/lib/use-today";
 import { Button } from "@/components/ui/button";
 import { DialogSelect } from "@/components/ui/dialog";
+import { useLast } from "@/lib/use-last";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SEGMENTED_NAV_CLASS, segmentedItemClass } from "@/components/ui/segmented";
 import { periodOf } from "@/features/planner/periods";
@@ -31,13 +32,14 @@ export const useItemSheet = () => React.use(ItemSheetContext);
 /** One details panel for the whole app; any row, shortcut or ⌘K opens it. */
 export function ItemSheetProvider({ children }: { children: React.ReactNode }) {
   const [id, setId] = React.useState<string | null>(null);
+  const shown = useLast(id);
   const ctx = React.useMemo(() => ({ open: setId }), []);
   return (
     <ItemSheetContext value={ctx}>
       {children}
       <Sheet open={id !== null} onOpenChange={(o) => !o && setId(null)}>
-        <SheetContent side="right" className="w-full gap-0 p-0 data-[side=right]:sm:max-w-lg">
-          {id ? <ItemDetail id={id} onClose={() => setId(null)} /> : null}
+        <SheetContent className="w-full sm:max-w-lg">
+          {shown ? <ItemDetail id={shown} closing={id === null} onClose={() => setId(null)} /> : null}
         </SheetContent>
       </Sheet>
     </ItemSheetContext>
@@ -48,13 +50,13 @@ const STATUS_LABELS: Record<Item["status"], string> = { todo: "To do", doing: "D
 /** A block you decide against is skipped, not dropped. */
 const BLOCK_STATUS_LABELS = { ...STATUS_LABELS, dropped: "Skipped" };
 
-function ItemDetail({ id, onClose }: { id: string; onClose: () => void }) {
+function ItemDetail({ id, closing, onClose }: { id: string; closing: boolean; onClose: () => void }) {
   const { db } = useSync();
   const item = useLiveQuery(async () => (await db.items.get(id)) ?? null, [db, id]);
   const today = useToday();
   if (item === undefined || !today) return null;
   if (item === null || !isLive(item))
-    return (
+    return closing ? null : (
       <div className="p-6">
         <SheetTitle>Task not found</SheetTitle>
       </div>

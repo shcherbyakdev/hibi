@@ -30,6 +30,19 @@ export function settle(v: View, b: Box, w: number, h: number): View {
   return { k: v.k, x: axis(v.x, b.x, b.w, w), y: axis(v.y, b.y, b.h, h) };
 }
 
+/** Where a finger has pulled it: past an edge it follows less and less. */
+export function band(v: View, b: Box, w: number, h: number): View {
+  const edge = settle(v, b, w, h);
+  const give = (over: number, room: number) => over && (over * 0.2 * room) / (room + Math.abs(over) * 0.2);
+  return { k: v.k, x: edge.x + give(v.x - edge.x, w), y: edge.y + give(v.y - edge.y, h) };
+}
+
+/** How long a let-go canvas glides, on --ease-strong. */
+export const GLIDE_MS = 500;
+/** Where a flick ends, at a speed in px/ms. That curve starts at 1/0.23 of
+    its average speed, so this distance carries the finger's own speed on. */
+export const thrown = (v: View, vx: number, vy: number): View => ({ k: v.k, x: v.x + vx * GLIDE_MS * 0.23, y: v.y + vy * GLIDE_MS * 0.23 });
+
 /** The smallest move that shows a box; its start, if it's larger than the canvas. */
 export function reveal(v: View, b: Box, w: number, h: number): View {
   const axis = (at: number, from: number, size: number, room: number) => {

@@ -3,6 +3,8 @@
 import * as React from "react";
 import type { Goal } from "@/lib/sync/db";
 import { toneClass } from "@/lib/tone";
+import { useLast } from "@/lib/use-last";
+import { useMd } from "@/lib/use-md";
 import { AddNamed } from "@/components/shared/inline-name";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -28,10 +30,12 @@ export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "g
   const wide = useWiderThan(area, WIDE);
   const [selected, setSelected] = React.useState<string | null>(null);
   const [pushing, setPushing] = React.useState(false);
+  const side = useMd() ? "right" : "bottom";
+  const phase = data?.plan.phases.find((p) => p.phase.id === selected); // may be deleted elsewhere
+  const shown = useLast(phase);
   if (!data) return null;
   const { plan, habits } = data;
   const line = summary(plan, today);
-  const phase = plan.phases.find((p) => p.phase.id === selected); // may be deleted elsewhere
   const view = { plan, habits, today, tone: toneClass(goal), selected, onSelect: setSelected };
   const now = <NowPanel goalId={goal.id} plan={plan} today={today} onSelect={setSelected} />;
 
@@ -61,18 +65,18 @@ export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "g
       {wide === null || (!plan.phases.length && !plan.orphans.length) ? null : wide ? (
         <div className="flex min-h-96 flex-1 gap-6">
           <div className="flex min-w-0 flex-1 flex-col">{layout === "graph" ? <Graph {...view} /> : <Timeline {...view} />}</div>
-          <aside aria-label="Plan details" className="-mr-3 w-80 shrink-0 overflow-y-auto overscroll-contain">
-            {phase ? <PhasePanel key={phase.phase.id} entry={phase} today={today} onBack={() => setSelected(null)} /> : now}
+          <aside key={phase?.phase.id} aria-label="Plan details" className="-mr-3 w-80 shrink-0 overflow-y-auto overscroll-contain">
+            {phase ? <PhasePanel entry={phase} today={today} onBack={() => setSelected(null)} /> : now}
           </aside>
         </div>
       ) : (
         <>
           <div className={layout === "graph" ? "flex h-[62dvh] shrink-0 flex-col" : "shrink-0"}>{layout === "graph" ? <Graph {...view} /> : <Timeline {...view} />}</div>
           <div className="pb-6">{now}</div>
-          <Sheet open={!!phase} onOpenChange={(o) => !o && setSelected(null)}>
-            <SheetContent side="right" className="w-full overflow-y-auto overscroll-contain px-2 py-4 data-[side=right]:sm:max-w-lg">
+          <Sheet side={side} open={!!phase} onOpenChange={(o) => !o && setSelected(null)}>
+            <SheetContent className={side === "right" ? "w-full sm:max-w-lg" : undefined}>
               <SheetTitle className="sr-only">Phase details</SheetTitle>
-              {phase ? <PhasePanel key={phase.phase.id} entry={phase} today={today} /> : null}
+              <div className="px-2 pt-4 pb-6">{shown ? <PhasePanel key={shown.phase.id} entry={shown} today={today} /> : null}</div>
             </SheetContent>
           </Sheet>
         </>

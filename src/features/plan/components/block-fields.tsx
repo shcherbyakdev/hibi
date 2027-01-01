@@ -66,13 +66,13 @@ function DatesField({ block, today }: { block: Block; today: string }) {
         setDraft(next);
         void actions.setDates(block, next, today);
       }}
-      className="bg-card aria-invalid:border-destructive h-8 min-w-0 flex-1 rounded-lg border px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      className="bg-card aria-invalid:border-destructive h-8 min-w-0 flex-1 rounded-lg border px-2 text-[13px] outline-none pointer-coarse:h-11 pointer-coarse:min-w-36 pointer-coarse:text-base focus-visible:ring-2 focus-visible:ring-ring/40"
     />
   );
   return (
     <Field label={starts_on === null ? "Date" : "Dates"}>
-      <div className="flex flex-1 flex-col gap-1" onBlur={(e) => e.currentTarget.contains(e.relatedTarget) || setDraft(null)}>
-        <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1" onBlur={(e) => e.currentTarget.contains(e.relatedTarget) || setDraft(null)}>
+        <div className="flex flex-wrap items-center gap-2">
           {starts_on === null ? null : (
             <>
               {input("starts_on", "Starts", starts_on)}

@@ -32,10 +32,10 @@ export function SourceList({ text, className }: { text: string; className?: stri
                 e.preventDefault();
                 void openInBrowser(href);
               }}
-              className="text-brand-text focus-visible:ring-ring/40 flex min-w-0 items-center gap-0.5 rounded-sm outline-none hover:underline focus-visible:ring-2"
+              className="text-brand-text focus-visible:ring-ring/40 flex min-w-0 items-start gap-0.5 rounded-sm outline-none hover:underline pointer-coarse:py-2 focus-visible:ring-2"
             >
-              <span className="truncate">{title}</span>
-              <ArrowUpRight aria-hidden className="size-3.5 shrink-0" />
+              <span className="line-clamp-2 [overflow-wrap:anywhere]">{title}</span>
+              <ArrowUpRight aria-hidden className="mt-0.75 size-3.5 shrink-0" />
             </a>
           ) : (
             <span className="break-words">{title}</span>

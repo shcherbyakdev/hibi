@@ -35,7 +35,8 @@ export function DraftTextarea({ value, onSave, label, className, ...props }: { v
         if (draft !== null && draft !== value) onSave(draft);
         setDraft(null);
       }}
-      className={cn("placeholder:text-subtle field-sizing-content resize-none bg-transparent outline-none", className)}
+      // 16px on touch: under it, iOS zooms the page on focus and stays there.
+      className={cn("placeholder:text-subtle field-sizing-content resize-none bg-transparent outline-none", className, "pointer-coarse:text-base")}
     />
   );
 }

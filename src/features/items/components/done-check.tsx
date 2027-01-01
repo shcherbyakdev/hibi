@@ -20,7 +20,7 @@ export function DoneCheck({ item, diamond = false, className }: { item: Item; di
       tabIndex={-1}
       onClick={() => actions.toggleDone(item)}
       className={cn(
-        "flex size-4 shrink-0 items-center justify-center border transition-colors duration-150 outline-none",
+        "relative flex size-4 shrink-0 items-center justify-center border transition-colors duration-150 outline-none pointer-coarse:after:absolute pointer-coarse:after:-inset-3.5",
         diamond ? "scale-[0.8] rotate-45 rounded-[3px]" : "rounded-full",
         className,
         done && "border-primary bg-primary text-primary-foreground hover:border-primary",

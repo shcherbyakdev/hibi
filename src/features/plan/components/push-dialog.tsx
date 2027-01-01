@@ -60,7 +60,7 @@ function PushForm({ plan, today, onClose }: { plan: Plan; today: string; onClose
           onFocus={(e) => e.target.select()}
           onChange={(e) => setText(e.target.value)}
           aria-label="Weeks"
-          className="bg-card focus-visible:ring-ring/40 h-8 w-16 rounded-lg border px-2 tabular-nums outline-none focus-visible:ring-2"
+          className="bg-card focus-visible:ring-ring/40 h-8 w-16 rounded-lg border px-2 tabular-nums outline-none pointer-coarse:h-11 pointer-coarse:text-base focus-visible:ring-2"
         />
         {weeks === 1 ? "week" : "weeks"}
       </label>

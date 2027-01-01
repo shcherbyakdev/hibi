@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { center, fit, reveal, settle, zoomAt, type View } from "./viewport";
+import { band, center, fit, GLIDE_MS, reveal, settle, thrown, zoomAt, type View } from "./viewport";
 
 const bounds = { x: 0, y: -560, w: 1546, h: 964 };
 const onScreen = (v: View, x: number, y: number) => [v.x + x * v.k, v.y + y * v.k];
@@ -48,5 +48,25 @@ describe("the canvas view", () => {
     expect(settle({ x: -5000, y: 50, k: 1 }, box, 400, 600)).toEqual({ x: 400 - 24 - 1000, y: 50, k: 1 });
     expect(settle({ x: 0, y: -900, k: 1 }, box, 400, 600).y).toBe(24); // fits in height: stays inside
     expect(settle({ x: 0, y: 900, k: 1 }, box, 400, 600).y).toBe(600 - 24 - 200);
+  });
+
+  it("gives a little past an edge, less the further it is pulled, and comes back the same way", () => {
+    const box = { x: 0, y: 0, w: 1000, h: 200 };
+    const at = (x: number) => band({ x, y: 50, k: 1 }, box, 400, 600).x - 24;
+    expect(band({ x: -100, y: 50, k: 1 }, box, 400, 600)).toEqual({ x: -100, y: 50, k: 1 }); // inside: under the finger
+    expect(at(24)).toBe(0);
+    expect(at(124)).toBeGreaterThan(10);
+    expect(at(124)).toBeLessThan(25);
+    expect(at(224) - at(124)).toBeLessThan(at(124));
+    expect(at(1e6)).toBeLessThan(400);
+  });
+
+  it("throws on at the speed it was let go", () => {
+    const v = { x: 0, y: 0, k: 1 };
+    const to = thrown(v, 2, -1);
+    // cubic-bezier(0.23, 1, …) starts at 1 / 0.23 of its average speed.
+    expect((to.x - v.x) / GLIDE_MS / 0.23).toBeCloseTo(2);
+    expect((to.y - v.y) / GLIDE_MS / 0.23).toBeCloseTo(-1);
+    expect(thrown(v, 0, 0)).toEqual(v);
   });
 });

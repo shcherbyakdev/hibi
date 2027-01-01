@@ -58,7 +58,7 @@ export function PasteDialog({ goalId, today }: { goalId: string; today: string }
             aria-label="Plan"
             placeholder={EXAMPLE}
             spellCheck={false}
-            className="bg-card placeholder:text-subtle focus-visible:ring-ring/40 h-72 w-full resize-none rounded-lg border px-3 py-2 font-mono text-[12px] leading-5 outline-none focus-visible:ring-2"
+            className="bg-card placeholder:text-subtle focus-visible:ring-ring/40 h-72 w-full resize-none rounded-lg border px-3 py-2 font-mono text-[12px] leading-5 outline-none pointer-coarse:text-base focus-visible:ring-2"
           />
           <div role="status" className="max-h-32 overflow-y-auto text-[13px]">
             {draft.errors.length ? (

@@ -9,7 +9,7 @@ export function InlineName({ value, onSave, maxLength, label, className }: { val
   const [draft, setDraft] = React.useState<string | null>(null);
   if (draft === null)
     return (
-      <button type="button" data-no-dnd onClick={() => setDraft(value)} className={cn("min-w-0 truncate rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}>
+      <button type="button" data-no-dnd onClick={() => setDraft(value)} className={cn("relative min-w-0 truncate rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}>
         {value}
         {/* The name stays the accessible text (headings read it); the hint follows. */}
         <span className="sr-only"> (rename {label})</span>
@@ -52,7 +52,7 @@ export function AddNamed({ label, onAdd, onClose, maxLength = 80, className }: {
   };
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className={cn("text-subtle hover:text-foreground flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}>
+      <button type="button" onClick={() => setOpen(true)} className={cn("text-subtle hover:text-foreground flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] outline-none pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-ring/40", className)}>
         <span aria-hidden>+</span> {label}
       </button>
     );
@@ -75,7 +75,7 @@ export function AddNamed({ label, onAdd, onClose, maxLength = 80, className }: {
           close();
         }
       }}
-      className={cn("bg-card placeholder:text-subtle h-8 rounded-lg border px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}
+      className={cn("bg-card placeholder:text-subtle h-8 rounded-lg border px-2 text-[13px] outline-none pointer-coarse:h-11 pointer-coarse:text-base focus-visible:ring-2 focus-visible:ring-ring/40", className)}
     />
   );
 }

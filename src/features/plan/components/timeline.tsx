@@ -34,7 +34,7 @@ const BAR: Record<BlockState, string> = {
 /** Phases as rows, blocks as bars, checkpoints as diamonds, weekly habits as
     rows of weeks. Places are shares of the track, so "Whole plan" follows
     the width without measuring it. */
-export function Timeline({ plan, habits, today, tone, selected, onSelect }: { plan: Plan; habits: Routine[]; today: string; tone: string; selected: string | null; onSelect: (phaseId: string) => void }) {
+export function Timeline({ plan, habits, today, tone, selected, onSelect }: { plan: Plan; habits: Routine[]; today: string; tone: string; selected: string | null; onSelect: (phaseId: string | null) => void }) {
   const { weekStart } = usePrefs();
   const [scale, setScale] = React.useState<Scale>("all");
   const scroller = React.useRef<HTMLDivElement>(null);
@@ -64,7 +64,7 @@ export function Timeline({ plan, habits, today, tone, selected, onSelect }: { pl
           </button>
         ))}
       </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-auto overscroll-contain border-t">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-auto overscroll-x-contain border-t">
         <div className={cn("relative flex min-w-fit flex-col", scale === "weeks" && "w-fit")}>
           {/* Month or week lines and today, behind every row. */}
           {range ? (
@@ -100,7 +100,7 @@ export function Timeline({ plan, habits, today, tone, selected, onSelect }: { pl
               <button
                 type="button"
                 aria-pressed={selected === phase.id}
-                onClick={() => onSelect(phase.id)}
+                onClick={() => onSelect(selected === phase.id ? null : phase.id)}
                 className={cn(nameCol, "hover:bg-muted focus-visible:ring-ring/40 outline-none focus-visible:ring-2 focus-visible:ring-inset", selected === phase.id && "bg-muted", phase.kind === "optional" && "text-muted-foreground")}
               >
                 <span className="line-clamp-2 break-words">{phase.name}</span>

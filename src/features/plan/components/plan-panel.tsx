@@ -64,7 +64,7 @@ export function PhasePanel({ entry, today, onBack }: { entry: PlanPhase; today: 
         </h3>
         <p className="text-subtle text-xs">{rangeLabel(entry.start, entry.end)}</p>
         <div className="flex items-center gap-1">
-          <DialogSelect aria-label="Kind" value={phase.kind} onChange={(e) => void actions.editPhase(phase, { kind: e.target.value as PhaseKind })} className="h-8 w-36 text-[13px]">
+          <DialogSelect aria-label="Kind" value={phase.kind} onChange={(e) => void actions.editPhase(phase, { kind: e.target.value as PhaseKind })} className="h-8 w-36 text-[13px] pointer-coarse:h-11 pointer-coarse:text-base">
             {PHASE_KINDS.map((k) => (
               <option key={k} value={k}>
                 {KIND_LABELS[k]}
