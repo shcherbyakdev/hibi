@@ -5,7 +5,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ROUTINE_PLAN_DEFAULTS, type Item, type Routine } from "@/lib/sync/db";
 import { useSync } from "@/lib/sync/provider";
 import { isLive } from "@/features/items/model";
-import { EVERY_DAY } from "./model";
+import type { RoutineCadence } from "@/db/enums";
+import { daysFor, EVERY_DAY } from "./model";
 import { routineFromTask } from "./generate";
 import { toISODate } from "@/features/planner/periods";
 
@@ -34,11 +35,13 @@ export function useRoutineActions() {
   return useMemo(
     () => ({
       /** The runner makes today's copy once the write lands. */
-      async create(r: { title: string; priority?: number; goal_id?: string | null }, days = EVERY_DAY): Promise<string | null> {
+      async create(r: { title: string; goal_id?: string | null }): Promise<string | null> {
         const title = titleOf(r.title);
         if (!title) return null;
-        return m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, title, priority: r.priority ?? 0, goal_id: r.goal_id ?? null, days });
+        return m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, title, priority: 0, goal_id: r.goal_id ?? null, days: EVERY_DAY });
       },
+      setCadence: (r: Routine, cadence: RoutineCadence) => (cadence === r.cadence ? undefined : m.update("routines", r.id, { cadence, days: daysFor(cadence) })),
+      setSources: (r: Routine, sources: string) => m.update("routines", r.id, { sources: sources.slice(0, 20000) }),
       setDays: (r: Routine, days: number) => (days === r.days ? undefined : m.update("routines", r.id, { days })),
       rename(r: Routine, title: string) {
         const t = titleOf(title);
@@ -47,7 +50,7 @@ export function useRoutineActions() {
       /** Stops future copies; past ones stay. */
       remove: (r: Routine) => m.remove("routines", r.id),
       /** Turns a task into a routine; the task counts as today's copy. */
-      fromTask: (item: Item, days = EVERY_DAY) => routineFromTask(db, m, item, toISODate(new Date()), days),
+      fromTask: (item: Item, cadence: RoutineCadence) => routineFromTask(db, m, item, toISODate(new Date()), cadence),
     }),
     [db, m],
   );

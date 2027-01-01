@@ -8,7 +8,7 @@ import { createSyncEngine, type Rejection, type SyncEngine } from "./engine";
 import { createMutations, type Mutations } from "./mutate";
 import { createSupabaseTransport } from "./supabase-transport";
 import { toISODate } from "@/features/planner/periods";
-import { ensureToday, routineFromTask } from "@/features/routines/generate";
+import { ensureCopies, routineFromTask } from "@/features/routines/generate";
 import { occurrenceId } from "@/features/routines/model";
 
 // Two "devices" of one user: separate IndexedDB, separate session, separate
@@ -154,8 +154,8 @@ describe("sync engine", () => {
 
     it("makes today's copy once per device", async () => {
       const r = await a.m.insert("routines", newRoutine("Once"));
-      expect(await ensureToday(a.db, a.m, today)).toBeGreaterThanOrEqual(1);
-      expect(await ensureToday(a.db, a.m, today)).toBe(0);
+      expect(await ensureCopies(a.db, a.m, today, 1)).toBeGreaterThanOrEqual(1);
+      expect(await ensureCopies(a.db, a.m, today, 1)).toBe(0);
       expect((await copiesOf(a, r)).length).toBe(1);
     });
 
@@ -164,8 +164,8 @@ describe("sync engine", () => {
       await waitFor(async () => (await b.db.routines.get(r)) !== undefined);
       a.online = false;
       b.online = false;
-      await ensureToday(a.db, a.m, today);
-      await ensureToday(b.db, b.m, today);
+      await ensureCopies(a.db, a.m, today, 1);
+      await ensureCopies(b.db, b.m, today, 1);
       a.online = b.online = true;
       a.engine.sync();
       b.engine.sync();
@@ -178,12 +178,12 @@ describe("sync engine", () => {
       const r = await a.m.insert("routines", newRoutine("Tick"));
       await waitFor(async () => (await b.db.routines.get(r)) !== undefined);
       b.online = false;
-      await ensureToday(a.db, a.m, today);
+      await ensureCopies(a.db, a.m, today, 1);
       const id = await occurrenceId(r, today);
       await a.m.update("items", id, { status: "done", done_at: new Date().toISOString() });
       await waitFor(async () => (await a.db.outbox.count()) === 0);
 
-      expect(await ensureToday(b.db, b.m, today)).toBeGreaterThanOrEqual(1); // B never saw A's copy
+      expect(await ensureCopies(b.db, b.m, today, 1)).toBeGreaterThanOrEqual(1); // B never saw A's copy
       b.online = true;
       b.engine.sync();
       await waitFor(async () => (await b.db.items.get(id))?.status === "done");
@@ -195,7 +195,7 @@ describe("sync engine", () => {
     it("turns an unplanned task into today's copy instead of adding a second one", async () => {
       const id = await a.m.insert("items", newItem("From the inbox"));
       const r = await routineFromTask(a.db, a.m, (await a.db.items.get(id))!, today);
-      expect(await ensureToday(a.db, a.m, today)).toBe(0);
+      expect(await ensureCopies(a.db, a.m, today, 1)).toBe(0);
       const copies = await copiesOf(a, r);
       expect(copies.map((c) => c.id)).toEqual([id]);
       expect(copies[0]).toMatchObject({ plan_scope: "day", plan_date: today, routine_id: r });
@@ -203,11 +203,11 @@ describe("sync engine", () => {
 
     it("leaves a skipped (deleted) copy or a converted task alone", async () => {
       const r1 = await a.m.insert("routines", newRoutine("Skipped"));
-      await ensureToday(a.db, a.m, today);
+      await ensureCopies(a.db, a.m, today, 1);
       await a.m.remove("items", await occurrenceId(r1, today));
       const r2 = await a.m.insert("routines", newRoutine("Converted"));
       await a.m.insert("items", { ...newItem("Converted"), plan_scope: "day", plan_date: today, routine_id: r2 });
-      expect(await ensureToday(a.db, a.m, today)).toBe(0);
+      expect(await ensureCopies(a.db, a.m, today, 1)).toBe(0);
       expect((await copiesOf(a, r1)).length).toBe(1);
       expect((await copiesOf(a, r2)).length).toBe(1);
     });

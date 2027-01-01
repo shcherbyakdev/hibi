@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TONES, toneClass, type ToneKey } from "@/lib/tone";
 import { AddNamed, InlineName } from "@/components/shared/inline-name";
-import { DayPicker } from "@/features/routines/components/day-picker";
+import { Schedule } from "@/features/routines/components/schedule";
 import { useGoalRoutines, useRoutineActions } from "@/features/routines/use-routines";
 import { GroupHeader } from "@/features/planner/components/planner-board";
 import { ItemCard, ItemRow } from "@/features/items/components/item-row";
@@ -177,7 +177,7 @@ function WeeklyAim({ goal, done }: { goal: Goal; done: number }) {
   );
 }
 
-/** Steps that come back on their own; each due day's copy lands in Today. */
+/** Steps that come back on their own; each copy lands in Today. */
 function Routines({ goalId }: { goalId: string }) {
   const routines = useGoalRoutines(goalId);
   const actions = useRoutineActions();
@@ -190,7 +190,7 @@ function Routines({ goalId }: { goalId: string }) {
       {routines.map((r) => (
         <div key={r.id} className="group/routine flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-[14px]">
           <InlineName value={r.title} label="routine" maxLength={500} onSave={(t) => actions.rename(r, t)} className="min-w-0 flex-1" />
-          <DayPicker days={r.days} onChange={(d) => actions.setDays(r, d)} label={`Days for ${r.title}`} />
+          <Schedule routine={r} label={`How often: ${r.title}`} onPick={(c) => actions.setCadence(r, c)} />
           <Button variant="ghost" size="icon-sm" aria-label={`Delete routine ${r.title}`} onClick={() => actions.remove(r)} className="text-subtle">
             <X />
           </Button>

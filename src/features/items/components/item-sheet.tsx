@@ -14,7 +14,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SEGMENTED_NAV_CLASS, segmentedItemClass } from "@/components/ui/segmented";
 import { periodOf } from "@/features/planner/periods";
 import { useGoals } from "@/features/goals/use-goals";
-import { DayPicker } from "@/features/routines/components/day-picker";
+import { Schedule } from "@/features/routines/components/schedule";
 import { useRoutine, useRoutineActions } from "@/features/routines/use-routines";
 import { useItemActions } from "../use-items";
 import { INBOX, isLive } from "../model";
@@ -166,26 +166,20 @@ function DetailForm({ item, today, onClose }: { item: Item; today: string; onClo
   );
 }
 
-/** Never, or the weekdays its routine repeats on. On a plain task,
-    "Repeats" turns it into a routine (it becomes today's copy). */
+/** Never, on weekdays, or once a week. On a plain task, picking one turns it
+    into a routine (the task becomes its first copy). */
 function RepeatField({ item }: { item: Item }) {
   const routine = useRoutine(item.routine_id);
   const actions = useRoutineActions();
   if (routine === undefined) return null;
   return (
     <Field label="Repeat">
-      <div className="flex flex-1 flex-wrap items-center gap-2">
-        <DialogSelect
-          aria-label="Repeat"
-          value={routine ? "repeats" : ""}
-          onChange={(e) => void (e.target.value ? actions.fromTask(item) : routine && actions.remove(routine))}
-          className="h-8 w-28 text-[13px]"
-        >
-          <option value="">Never</option>
-          <option value="repeats">Repeats</option>
-        </DialogSelect>
-        {routine ? <DayPicker days={routine.days} onChange={(d) => actions.setDays(routine, d)} label="Repeat on" /> : null}
-      </div>
+      <Schedule
+        routine={routine}
+        label="Repeat"
+        onPick={(c) => void (routine ? actions.setCadence(routine, c) : actions.fromTask(item, c))}
+        onNever={() => void (routine && actions.remove(routine))}
+      />
     </Field>
   );
 }
