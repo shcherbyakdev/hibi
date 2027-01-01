@@ -18,6 +18,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -301,20 +302,47 @@ type Status struct {
 	Error     string `json:"error,omitempty"` // POST only
 }
 
-// Service serves /app/update (GET checks, POST installs and relaunches) and
+// Service serves /app/update (GET checks, POST installs and relaunches),
 // POST /app/releases, which opens the release page in the default browser
-// (the webview can't leave 127.0.0.1 without losing the app).
+// (the webview can't leave 127.0.0.1 without losing the app), and
+// POST /app/open, which does the same for a web address from the person's
+// own notes ({"url": "https://…"}; anything but http(s) is refused).
 // syncsvc mounts it behind the same guards as everything else.
 type Service struct {
 	Feed, Current, AppPath string
 	Pub                    ed25519.PublicKey
-	Relaunch               func() // after a successful install
-	OpenPage               func() // opens ReleasesPage in the browser
+	Relaunch               func()       // after a successful install
+	OpenPage               func()       // opens ReleasesPage in the browser
+	OpenURL                func(string) // opens a checked web address in the browser
+}
+
+// webAddress reads {"url": …} and returns it if it's an http(s) address with
+// a host. The address goes to /usr/bin/open, which also launches apps and
+// files, so nothing else may pass.
+func webAddress(body io.Reader) (string, bool) {
+	var in struct {
+		URL string `json:"url"`
+	}
+	if err := json.NewDecoder(io.LimitReader(body, 64<<10)).Decode(&in); err != nil {
+		return "", false
+	}
+	u, err := url.Parse(in.URL)
+	return in.URL, err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/app/releases" && r.Method == http.MethodPost && s.OpenPage != nil {
 		s.OpenPage()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.URL.Path == "/app/open" && r.Method == http.MethodPost && s.OpenURL != nil {
+		u, ok := webAddress(r.Body)
+		if !ok {
+			http.Error(w, "http(s) address required", http.StatusBadRequest)
+			return
+		}
+		s.OpenURL(u)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

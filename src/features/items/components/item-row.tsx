@@ -15,6 +15,7 @@ import { placeLabel } from "../model";
 import { PlanMenuItems } from "./plan-menu";
 import { PRIORITY_LABELS, PriorityIcon, PriorityPicker } from "./priority-icon";
 import { useItemSheet } from "./item-sheet";
+import { DoneCheck } from "./done-check";
 import { GoalDot } from "@/features/goals/components/goal-dot";
 import { RepeatIcon } from "@/features/routines/components/repeat-icon";
 
@@ -58,26 +59,7 @@ export function ItemRow({
   const setPriority = (p: number) => void actions.edit(item, { priority: p });
 
   const checkbox = (
-    <button
-      type="button"
-      data-no-dnd
-      role="checkbox"
-      aria-checked={done}
-      aria-label={done ? `Mark "${item.title}" not done` : `Mark "${item.title}" done`}
-      tabIndex={-1}
-      onClick={() => actions.toggleDone(item)}
-      className={cn(
-        "flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 outline-none",
-        density === "card" && "mt-0.5",
-        done
-          ? "border-primary bg-primary text-primary-foreground"
-          : density === "minimal"
-            ? "border-foreground/20 hover:border-foreground/45"
-            : "border-foreground/25 hover:border-foreground/50",
-      )}
-    >
-      {done ? <Check className="size-2.5" strokeWidth={3} /> : null}
-    </button>
+    <DoneCheck item={item} className={cn(density === "card" && "mt-0.5", density === "minimal" ? "border-foreground/20 hover:border-foreground/45" : "border-foreground/25 hover:border-foreground/50")} />
   );
 
   // One place for priority in every layout: right after the checkbox. With
@@ -180,7 +162,7 @@ export function ItemRow({
 
 /** ▶ and ⋯ laid over the row's right edge on hover/focus, on a fade of the
     row's hover colour; click-through while hidden. */
-function HoverActions({ item, today, onToday, className }: { item: Item; today: string; onToday?: () => void; className?: string }) {
+export function HoverActions({ item, today, onToday, className }: { item: Item; today: string; onToday?: () => void; className?: string }) {
   const actions = useItemActions();
   const sheet = useItemSheet();
   const button = "text-subtle hover:text-foreground hover:bg-background/60 flex size-6 shrink-0 items-center justify-center rounded-md outline-none";

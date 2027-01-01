@@ -124,6 +124,9 @@ func TestTokenGuard(t *testing.T) {
 	if res, _ := do(t, "POST", base+"/app/update", "application/json", "{}", nil); res.StatusCode != 403 {
 		t.Fatalf("POST /app/update without cookie: want 403, got %d", res.StatusCode)
 	}
+	if res, _ := do(t, "POST", base+"/app/open", "application/json", `{"url":"https://example.com"}`, nil); res.StatusCode != 403 {
+		t.Fatalf("POST /app/open without cookie: want 403, got %d", res.StatusCode)
+	}
 	if res, body := do(t, "POST", base+"/app/update", "application/json", "{}", cookie); res.StatusCode != 200 || body != "app POST" {
 		t.Fatalf("POST /app/update with cookie: want the app handler, got %d %q", res.StatusCode, body)
 	}

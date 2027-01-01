@@ -1,6 +1,7 @@
 package syncsvc
 
 import (
+	"database/sql"
 	"path/filepath"
 	"testing"
 	"time"
@@ -200,8 +201,8 @@ func TestKeysetPagingThroughABurst(t *testing.T) {
 func TestSchemaIsVersioned(t *testing.T) {
 	s := openTemp(t)
 	var v int
-	if err := s.db.QueryRow("PRAGMA user_version").Scan(&v); err != nil || v != 1 {
-		t.Fatalf("user_version = %d (%v), want 1", v, err)
+	if err := s.db.QueryRow("PRAGMA user_version").Scan(&v); err != nil || v != len(migrations) {
+		t.Fatalf("user_version = %d (%v), want %d", v, err, len(migrations))
 	}
 }
 
@@ -214,5 +215,52 @@ func TestPrefsLastWriteWins(t *testing.T) {
 	p, _ := s.Prefs()
 	if p["week_start"] != float64(0) {
 		t.Fatalf("older prefs write must lose: %v", p)
+	}
+}
+
+func TestBackfillsPlanFieldsInOldRows(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hibi.sqlite")
+	old, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := old.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const at = "2026-11-15T10:00:00.000000Z"
+	exec(migrations[0])
+	exec(`PRAGMA user_version = 1`)
+	exec(`INSERT INTO items VALUES ('plain', ?, ?, '{"id":"plain","title":"Old","sort_key":"a0"}')`, at, at)
+	exec(`INSERT INTO items VALUES ('has', ?, ?, '{"id":"has","title":"New","sort_key":"a0","sources":"kept"}')`, at, at)
+	exec(`INSERT INTO routines VALUES ('r', ?, ?, '{"id":"r","title":"Stretch"}')`, at, at)
+	old.Close()
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	plain := get(t, s, "items", "plain")
+	for _, k := range []string{"phase_id", "starts_on", "ends_on", "parent_id"} {
+		if v, ok := plain[k]; !ok || v != nil {
+			t.Fatalf("%s: want null, got %v (present: %v)", k, v, ok)
+		}
+	}
+	if plain["sources"] != "" || plain["title"] != "Old" {
+		t.Fatalf("backfilled row: %v", plain)
+	}
+	if got := get(t, s, "items", "has")["sources"]; got != "kept" {
+		t.Fatalf("an existing value must stay, got %v", got)
+	}
+	r := get(t, s, "routines", "r")
+	if v, ok := r["starts_on"]; r["cadence"] != "day" || r["sources"] != "" || !ok || v != nil {
+		t.Fatalf("backfilled routine: %v", r)
+	}
+	var synced string
+	if err := s.db.QueryRow(`SELECT synced_at FROM items WHERE id = 'plain'`).Scan(&synced); err != nil || synced != at {
+		t.Fatalf("synced_at must not change: %v %v", synced, err)
 	}
 }

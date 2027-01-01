@@ -10,15 +10,19 @@ import { usePrefs } from "@/lib/prefs";
 import { useToday } from "@/lib/use-today";
 import { Button } from "@/components/ui/button";
 import { DialogSelect } from "@/components/ui/dialog";
+import { useLast } from "@/lib/use-last";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SEGMENTED_NAV_CLASS, segmentedItemClass } from "@/components/ui/segmented";
 import { periodOf } from "@/features/planner/periods";
 import { useGoals } from "@/features/goals/use-goals";
-import { DayPicker } from "@/features/routines/components/day-picker";
+import { Schedule } from "@/features/routines/components/schedule";
 import { useRoutine, useRoutineActions } from "@/features/routines/use-routines";
 import { useItemActions } from "../use-items";
 import { INBOX, isLive } from "../model";
 import { PRIORITY_LABELS } from "./priority-icon";
+import { Field } from "./field";
+import { isBlock } from "@/features/plan/model";
+import { BlockFields, SourcesField } from "@/features/plan/components/block-fields";
 import { TimeSection } from "@/features/time/components/time-section";
 
 type Ctx = { open: (id: string) => void };
@@ -28,13 +32,14 @@ export const useItemSheet = () => React.use(ItemSheetContext);
 /** One details panel for the whole app; any row, shortcut or ⌘K opens it. */
 export function ItemSheetProvider({ children }: { children: React.ReactNode }) {
   const [id, setId] = React.useState<string | null>(null);
+  const shown = useLast(id);
   const ctx = React.useMemo(() => ({ open: setId }), []);
   return (
     <ItemSheetContext value={ctx}>
       {children}
       <Sheet open={id !== null} onOpenChange={(o) => !o && setId(null)}>
-        <SheetContent side="right" className="w-full gap-0 p-0 data-[side=right]:sm:max-w-lg">
-          {id ? <ItemDetail id={id} onClose={() => setId(null)} /> : null}
+        <SheetContent className="w-full sm:max-w-lg">
+          {shown ? <ItemDetail id={shown} closing={id === null} onClose={() => setId(null)} /> : null}
         </SheetContent>
       </Sheet>
     </ItemSheetContext>
@@ -42,15 +47,16 @@ export function ItemSheetProvider({ children }: { children: React.ReactNode }) {
 }
 
 const STATUS_LABELS: Record<Item["status"], string> = { todo: "To do", doing: "Doing", done: "Done", dropped: "Dropped" };
-const fieldLabel = "text-subtle w-16 shrink-0 pt-2 font-mono text-[11px] uppercase tracking-[0.06em]";
+/** A block you decide against is skipped, not dropped. */
+const BLOCK_STATUS_LABELS = { ...STATUS_LABELS, dropped: "Skipped" };
 
-function ItemDetail({ id, onClose }: { id: string; onClose: () => void }) {
+function ItemDetail({ id, closing, onClose }: { id: string; closing: boolean; onClose: () => void }) {
   const { db } = useSync();
   const item = useLiveQuery(async () => (await db.items.get(id)) ?? null, [db, id]);
   const today = useToday();
   if (item === undefined || !today) return null;
   if (item === null || !isLive(item))
-    return (
+    return closing ? null : (
       <div className="p-6">
         <SheetTitle>Task not found</SheetTitle>
       </div>
@@ -86,7 +92,7 @@ function DetailForm({ item, today, onClose }: { item: Item; today: string; onClo
     actions.plan(item, scope ? { plan_scope: scope, plan_date: periodOf(scope, date || today, weekStart) } : INBOX);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-full flex-col">
       <div className="border-b px-5 py-4">
         <SheetTitle className="sr-only">Task details</SheetTitle>
         <textarea
@@ -103,39 +109,45 @@ function DetailForm({ item, today, onClose }: { item: Item; today: string; onClo
 
       <div className="flex flex-col gap-3 px-5 py-4 text-[13px]">
         <Field label="Status">
-          <Segmented value={item.status} options={ITEM_STATUSES.map((s) => [s, STATUS_LABELS[s]])} onChange={(s) => actions.setStatus(item, s)} label="Status" />
+          <Segmented value={item.status} options={ITEM_STATUSES.map((s) => [s, (isBlock(item) ? BLOCK_STATUS_LABELS : STATUS_LABELS)[s]])} onChange={(s) => actions.setStatus(item, s)} label="Status" />
         </Field>
         <Field label="Priority">
           <Segmented value={String(item.priority)} options={PRIORITY_LABELS.map((l, i) => [String(i), i ? l : "None"])} onChange={(p) => actions.edit(item, { priority: Number(p) })} label="Priority" />
         </Field>
-        <Field label="Plan">
-          <div className="flex flex-1 gap-2">
-            <DialogSelect aria-label="Plan for" value={item.plan_scope ?? ""} onChange={(e) => setPlan(e.target.value as PlanScope | "", item.plan_date ?? today)} className="h-8 w-28 text-[13px]">
-              <option value="">Unplanned</option>
-              {PLAN_SCOPES.map((s) => (
-                <option key={s} value={s}>
-                  {s === "day" ? "Day" : s === "week" ? "Week of" : "Month of"}
-                </option>
-              ))}
-            </DialogSelect>
-            {item.plan_scope ? (
-              <input
-                type="date"
-                aria-label="Plan date"
-                value={item.plan_date ?? ""}
-                onChange={(e) => e.target.value && setPlan(item.plan_scope!, e.target.value)}
-                className="bg-card h-8 flex-1 rounded-lg border px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              />
-            ) : null}
-          </div>
-        </Field>
-        <GoalField item={item} />
-        <RepeatField item={item} />
+        {isBlock(item) ? (
+          <BlockFields block={item} today={today} />
+        ) : (
+          <>
+            <Field label="Plan">
+              <div className="flex flex-1 gap-2">
+                <DialogSelect aria-label="Plan for" value={item.plan_scope ?? ""} onChange={(e) => setPlan(e.target.value as PlanScope | "", item.plan_date ?? today)} className="h-8 w-28 text-[13px]">
+                  <option value="">Unplanned</option>
+                  {PLAN_SCOPES.map((s) => (
+                    <option key={s} value={s}>
+                      {s === "day" ? "Day" : s === "week" ? "Week of" : "Month of"}
+                    </option>
+                  ))}
+                </DialogSelect>
+                {item.plan_scope ? (
+                  <input
+                    type="date"
+                    aria-label="Plan date"
+                    value={item.plan_date ?? ""}
+                    onChange={(e) => e.target.value && setPlan(item.plan_scope!, e.target.value)}
+                    className="bg-card h-8 flex-1 rounded-lg border px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  />
+                ) : null}
+              </div>
+            </Field>
+            <GoalField item={item} />
+            <RepeatField item={item} />
+          </>
+        )}
       </div>
 
       <TimeSection item={item} />
 
-      <div className="flex min-h-0 flex-1 flex-col border-t px-5 py-4">
+      <div className="flex flex-1 flex-col border-t px-5 py-4">
         <textarea
           value={notes}
           maxLength={20000}
@@ -166,27 +178,25 @@ function DetailForm({ item, today, onClose }: { item: Item; today: string; onClo
   );
 }
 
-/** Never, or the weekdays its routine repeats on. On a plain task,
-    "Repeats" turns it into a routine (it becomes today's copy). */
+/** Never, on weekdays, or once a week. On a plain task, picking one turns it
+    into a routine (the task becomes its first copy). */
 function RepeatField({ item }: { item: Item }) {
   const routine = useRoutine(item.routine_id);
   const actions = useRoutineActions();
   if (routine === undefined) return null;
   return (
-    <Field label="Repeat">
-      <div className="flex flex-1 flex-wrap items-center gap-2">
-        <DialogSelect
-          aria-label="Repeat"
-          value={routine ? "repeats" : ""}
-          onChange={(e) => void (e.target.value ? actions.fromTask(item) : routine && actions.remove(routine))}
-          className="h-8 w-28 text-[13px]"
-        >
-          <option value="">Never</option>
-          <option value="repeats">Repeats</option>
-        </DialogSelect>
-        {routine ? <DayPicker days={routine.days} onChange={(d) => actions.setDays(routine, d)} label="Repeat on" /> : null}
-      </div>
-    </Field>
+    <>
+      <Field label="Repeat">
+        <Schedule
+          routine={routine}
+          label="Repeat"
+          onPick={(c) => void (routine ? actions.setCadence(routine, c) : actions.fromTask(item, c))}
+          onNever={() => void (routine && actions.remove(routine))}
+        />
+      </Field>
+      {/* On the routine, so they are there next week too. */}
+      {routine?.cadence === "week" ? <SourcesField key={routine.id} value={routine.sources} onSave={(text) => void actions.setSources(routine, text)} /> : null}
+    </>
   );
 }
 
@@ -207,15 +217,6 @@ function GoalField({ item }: { item: Item }) {
         ))}
       </DialogSelect>
     </Field>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className={fieldLabel}>{label}</span>
-      {children}
-    </div>
   );
 }
 

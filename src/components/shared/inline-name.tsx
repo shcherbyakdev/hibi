@@ -9,7 +9,7 @@ export function InlineName({ value, onSave, maxLength, label, className }: { val
   const [draft, setDraft] = React.useState<string | null>(null);
   if (draft === null)
     return (
-      <button type="button" data-no-dnd onClick={() => setDraft(value)} className={cn("min-w-0 truncate rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}>
+      <button type="button" data-no-dnd onClick={() => setDraft(value)} className={cn("relative min-w-0 truncate rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}>
         {value}
         {/* The name stays the accessible text (headings read it); the hint follows. */}
         <span className="sr-only"> (rename {label})</span>
@@ -29,7 +29,9 @@ export function InlineName({ value, onSave, maxLength, label, className }: { val
       onBlur={save}
       onKeyDown={(e) => {
         if (e.key === "Enter") save();
-        if (e.key === "Escape") setDraft(null);
+        if (e.key !== "Escape") return;
+        e.stopPropagation(); // the field's Escape, not the drawer's around it
+        setDraft(null);
       }}
       // Typing shows exactly what will be stored, even inside an uppercase label.
       className={cn("min-w-0 flex-1 bg-transparent outline-none", className, "normal-case")}
@@ -37,9 +39,14 @@ export function InlineName({ value, onSave, maxLength, label, className }: { val
   );
 }
 
-/** "+ Add column" that turns into a name field. */
-export function AddNamed({ label, onAdd, maxLength = 80, className }: { label: string; onAdd: (name: string) => void; maxLength?: number; className?: string }) {
-  const [open, setOpen] = React.useState(false);
+/** "+ Add column" that turns into a name field. With `onClose` it is the
+    field from the start, for a button that lives elsewhere. */
+export function AddNamed({ label, onAdd, onClose, maxLength = 80, className }: { label: string; onAdd: (name: string) => void; onClose?: () => void; maxLength?: number; className?: string }) {
+  const [open, setOpen] = React.useState(!!onClose);
+  const close = () => {
+    setOpen(false);
+    onClose?.();
+  };
   const [name, setName] = React.useState("");
   const submit = () => {
     if (name.trim()) onAdd(name);
@@ -47,7 +54,7 @@ export function AddNamed({ label, onAdd, maxLength = 80, className }: { label: s
   };
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className={cn("text-subtle hover:text-foreground flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}>
+      <button type="button" onClick={() => setOpen(true)} className={cn("text-subtle hover:text-foreground flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] outline-none pointer-coarse:h-11 focus-visible:ring-2 focus-visible:ring-ring/40", className)}>
         <span aria-hidden>+</span> {label}
       </button>
     );
@@ -61,16 +68,16 @@ export function AddNamed({ label, onAdd, maxLength = 80, className }: { label: s
       onChange={(e) => setName(e.target.value)}
       onBlur={() => {
         submit();
-        setOpen(false);
+        close();
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") submit(); // stays open for the next one
-        if (e.key === "Escape") {
-          setName("");
-          setOpen(false);
-        }
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        setName("");
+        close();
       }}
-      className={cn("bg-card placeholder:text-subtle h-8 rounded-lg border px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}
+      className={cn("bg-card placeholder:text-subtle h-8 rounded-lg border px-2 text-[13px] outline-none pointer-coarse:h-11 pointer-coarse:text-base focus-visible:ring-2 focus-visible:ring-ring/40", className)}
     />
   );
 }

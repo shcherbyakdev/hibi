@@ -7,8 +7,9 @@ type Op = "upsert" | "get" | "pull";
     (transport.contract.ts) and a fast stand-in in engine unit tests. Behaves
     like the hosted one: a batch is all-or-nothing and shares one synced_at
     (Postgres now() is per transaction), and an older updated_at is dropped
-    (sync_stamp). `refuse` plays the database's constraints. */
-export function createMemoryServer({ refuse = () => null }: { refuse?: (table: SyncedTable, row: SyncRow) => RowError | null } = {}) {
+    (sync_stamp). `refuse` plays the database's constraints; it also gets the
+    batch, because a parent in the same statement satisfies a link. */
+export function createMemoryServer({ refuse = () => null }: { refuse?: (table: SyncedTable, row: SyncRow, batch: SyncRow[]) => RowError | null } = {}) {
   const store = new Map<SyncedTable, Map<string, SyncRow>>();
   const tableOf = (t: SyncedTable) => store.get(t) ?? store.set(t, new Map()).get(t)!;
   const clients = new Set<{ onChange: () => void }>();
@@ -26,7 +27,7 @@ export function createMemoryServer({ refuse = () => null }: { refuse?: (table: S
       async upsert(table, rows) {
         check("upsert");
         for (const r of rows) {
-          const err = refuse(table, r);
+          const err = refuse(table, r, rows);
           if (err) return err;
         }
         const t = tableOf(table);

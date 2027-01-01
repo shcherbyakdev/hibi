@@ -377,6 +377,21 @@ src/
    (Document Picture-in-Picture; desktop mini window). Spec:
    `docs/superpowers/specs/2026-11-16-toolbox-design.md`.
 
+14. **Goal plan.** A goal split into phases over months, for work that runs
+   in parallel. `phases` table (goal_id, name, kind main | parallel |
+   optional, result); a **block** is an item with `phase_id` and
+   `starts_on`/`ends_on`, a **checkpoint** one with only `ends_on`, a
+   **step** an item with `parent_id`; `sources` on items and routines;
+   `routines.cadence = week` for weekly habits; `goals.layout` also graph |
+   timeline. Migrations `0014`, `0015`, Dexie v7. Blocks have no
+   `plan_scope`, so day/week/month views, Inbox and the task shortcuts leave
+   them alone; Today lists the running ones under **From your plan**. Phase
+   dates, order, progress and what is running are derived, never stored:
+   `features/plan/model.ts`. `features/plan/`: graph (`graph-layout.ts`,
+   `viewport.ts`), timeline (`scale.ts`), `paste.ts` (a plan as text),
+   **Push plan later** (one transaction, with Undo). Spec:
+   `docs/superpowers/specs/2027-01-01-goal-plan-design.md`.
+
 Later, not now: custom goal columns (stages), monthly / interval routines, recurring items (pipline has `features/recurrence`), weekly
 review/stats, labels, calendar layout for boards, PWA offline install.
 

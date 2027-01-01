@@ -52,7 +52,7 @@ describe("goal progress", () => {
   });
 
   it("lists open steps without piling up missed routine days", () => {
-    const step = (id: string, over = {}) => ({ id, status: "todo" as const, routine_id: null, plan_date: null, ...over });
+    const step = (id: string, over = {}) => ({ id, status: "todo" as const, routine_id: null, plan_scope: null, plan_date: null, phase_id: null, ...over });
     const open = openSteps(
       [
         step("plain"),
@@ -60,14 +60,17 @@ describe("goal progress", () => {
         step("done", { status: "done" as const }),
         step("missed-copy", { routine_id: "r", plan_date: "2026-11-13" }),
         step("today-copy", { routine_id: "r", plan_date: "2026-11-14" }),
+        step("this-week", { routine_id: "r", plan_scope: "week", plan_date: "2026-11-09" }),
+        step("last-week", { routine_id: "r", plan_scope: "week", plan_date: "2026-11-02" }),
+        step("block", { phase_id: "p" }),
       ],
       "2026-11-14",
     );
-    expect(open.map((i) => i.id)).toEqual(["plain", "old-plain", "today-copy"]);
+    expect(open.map((i) => i.id)).toEqual(["plain", "old-plain", "today-copy", "this-week"]);
   });
 
   it("lays a goal's tasks out in To do / Doing / Done lanes", () => {
-    const t = (id: string, over = {}) => ({ id, status: "todo" as const, routine_id: null, plan_date: null, done_at: null, sort_key: id, ...over });
+    const t = (id: string, over = {}) => ({ id, status: "todo" as const, routine_id: null, plan_scope: null, plan_date: null, phase_id: null, done_at: null, sort_key: id, ...over });
     const l = lanes(
       [
         t("b"),
@@ -78,6 +81,8 @@ describe("goal progress", () => {
         t("old-done", { status: "done" as const, done_at: "2026-10-01T10:00:00" }),
         t("done-1", { status: "done" as const, done_at: "2026-11-10T10:00:00" }),
         t("done-2", { status: "done" as const, done_at: "2026-11-14T09:00:00" }),
+        t("block", { phase_id: "p" }),
+        t("done-block", { phase_id: "p", status: "done" as const, done_at: "2026-11-14T09:00:00" }),
       ],
       "2026-11-14",
     );

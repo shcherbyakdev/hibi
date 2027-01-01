@@ -63,9 +63,7 @@ export function createSyncEngine({
     onReject({ table, id: row.id, error });
   }
 
-  async function pushTable(table: SyncedTable, ids: string[]) {
-    const rows = (await db.table<SyncRow, string>(table).bulkGet(ids)).filter((r) => r !== undefined);
-    if (!rows.length) return;
+  async function pushRows(table: SyncedTable, rows: SyncRow[]) {
     if (!(await transport.upsert(table, rows))) return;
     // One bad row fails the whole batch; find it row by row.
     for (const row of rows) {
@@ -84,7 +82,11 @@ export function createSyncEngine({
       if (!entries.length) return;
       for (const table of SYNCED_TABLES) {
         const ids = [...new Set(entries.filter((e) => e.table === table).map((e) => e.id))];
-        for (let i = 0; i < ids.length; i += PAGE) await pushTable(table, ids.slice(i, i + PAGE));
+        const rows = (await db.table<SyncRow, string>(table).bulkGet(ids)).filter((r) => r !== undefined);
+        // Items link to items: a step (parent_id) goes after its block, or the
+        // server refuses it. One level is enough, steps have no steps.
+        const ordered = [...rows.filter((r) => !r.parent_id), ...rows.filter((r) => r.parent_id)];
+        for (let i = 0; i < ordered.length; i += PAGE) await pushRows(table, ordered.slice(i, i + PAGE));
       }
       // Only what was read: edits queued meanwhile have higher seqs and stay.
       await db.outbox.where("seq").belowOrEqual(entries[entries.length - 1].seq!).delete();

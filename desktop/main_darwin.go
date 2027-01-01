@@ -128,7 +128,8 @@ func (a *app) startup(ctx context.Context) {
 // /app/update. Outside a bundle (wails dev) it never offers anything.
 func (a *app) updater(ctx context.Context) *update.Service {
 	svc := &update.Service{Feed: update.FeedURL, Current: version, Pub: update.PublicKey(),
-		OpenPage: func() { _ = exec.Command("/usr/bin/open", update.ReleasesPage).Start() }}
+		OpenPage: func() { _ = exec.Command("/usr/bin/open", update.ReleasesPage).Start() },
+		OpenURL:  func(u string) { _ = exec.Command("/usr/bin/open", u).Start() }}
 	exe, err := os.Executable()
 	if err == nil {
 		exe, err = filepath.EvalSymlinks(exe)

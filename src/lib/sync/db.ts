@@ -1,19 +1,26 @@
 import Dexie, { type Table } from "dexie";
 import type { Tables } from "@/db/database.types";
-import type { GoalLayout, ItemStatus, PlanScope } from "@/db/enums";
+import type { GoalLayout, ItemStatus, PhaseKind, PlanScope, RoutineCadence } from "@/db/enums";
 
 // Local rows are exactly the server's rows (snake_case, ISO strings): no
 // mapping layer between IndexedDB and PostgREST.
 export type Item = Omit<Tables<"items">, "status" | "plan_scope"> & { status: ItemStatus; plan_scope: PlanScope | null };
 export type TimeEntry = Tables<"time_entries">;
 export type Goal = Omit<Tables<"goals">, "layout"> & { layout: GoalLayout };
-export type Routine = Tables<"routines">;
+export type Phase = Omit<Tables<"phases">, "kind"> & { kind: PhaseKind };
+export type Routine = Omit<Tables<"routines">, "cadence"> & { cadence: RoutineCadence };
 
-/** Push order = FK order: a goal before its routines and items, a routine
-    before its copies, an item before its time entries. */
-export const SYNCED_TABLES = ["goals", "routines", "items", "time_entries"] as const;
+/** The goal-plan fields of a row that isn't part of a plan: what inserts
+    start from, and what rows saved before v7 are given. */
+export const ITEM_PLAN_DEFAULTS = { phase_id: null, starts_on: null, ends_on: null, parent_id: null, sources: "" } as const;
+export const ROUTINE_PLAN_DEFAULTS = { cadence: "day", starts_on: null, sources: "" } as const;
+
+/** Push order = FK order: a goal before its phases, routines and items, a
+    phase before its blocks, a routine before its copies, an item before its
+    time entries. (Steps after their block: engine.ts.) */
+export const SYNCED_TABLES = ["goals", "phases", "routines", "items", "time_entries"] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
-export type RowOf<T extends SyncedTable> = { goals: Goal; routines: Routine; items: Item; time_entries: TimeEntry }[T];
+export type RowOf<T extends SyncedTable> = { goals: Goal; phases: Phase; routines: Routine; items: Item; time_entries: TimeEntry }[T];
 
 /** One per local write; drained by the engine. Only the id is queued: the
     push sends the row's CURRENT state, so ten edits cost one upsert. */
@@ -24,6 +31,7 @@ export class LocalDb extends Dexie {
   items!: Table<Item, string>;
   time_entries!: Table<TimeEntry, string>;
   goals!: Table<Goal, string>;
+  phases!: Table<Phase, string>;
   routines!: Table<Routine, string>;
   outbox!: Table<OutboxEntry, number>;
   meta!: Table<Meta, string>;
@@ -84,6 +92,18 @@ export class LocalDb extends Dexie {
             delete i.board_id;
             delete i.column_id;
           });
+      });
+    // v7: goal plans (migration 0014). Rows saved before it get the new
+    // fields, or a push would send a batch where some rows lack them.
+    this.version(7)
+      .stores({
+        phases: "id, goal_id",
+        items: "id, [plan_scope+plan_date], status, goal_id, routine_id, phase_id, parent_id",
+      })
+      .upgrade(async (tx) => {
+        const fill = (defaults: object) => (row: object) => void Object.assign(row, { ...defaults, ...row });
+        await tx.table("items").toCollection().modify(fill(ITEM_PLAN_DEFAULTS));
+        await tx.table("routines").toCollection().modify(fill(ROUTINE_PLAN_DEFAULTS));
       });
   }
 }

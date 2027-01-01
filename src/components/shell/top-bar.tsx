@@ -36,7 +36,9 @@ export function TopBar({ userEmail }: { userEmail: string }) {
       <div className="ml-auto flex min-w-0 items-center gap-2">
         <TimerBar />
         <ToolboxButton />
-        <div id={PAGE_ACTIONS_ID} className="flex items-center gap-2" />
+        {/* min-w-0: on a phone a long switch scrolls in itself (segmented.ts)
+            instead of pushing the menu after it off the screen. */}
+        <div id={PAGE_ACTIONS_ID} className="flex min-w-0 items-center gap-2" />
       </div>
     </header>
   );

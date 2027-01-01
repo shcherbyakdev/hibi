@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { ItemStatus, PlanScope } from "@/db/enums";
-import type { Item, LocalDb } from "@/lib/sync/db";
+import { ITEM_PLAN_DEFAULTS, type Item, type LocalDb } from "@/lib/sync/db";
 import { useSync } from "@/lib/sync/provider";
 import { usePrefs } from "@/lib/prefs";
 import { toast } from "sonner";
@@ -23,25 +23,31 @@ export function usePlanned(scope: PlanScope, from: string, to: string = from): I
   return useLiveQuery(async () => (await planned(db, scope, from, to)).sort(bySortKey), [db, scope, from, to]);
 }
 
-/** Open items whose whole period ended before today's (any scope). */
+/** Open items whose whole period ended before today's (any scope). Missed
+    routine copies and steps don't pile up; a step whose block is gone is an
+    ordinary task again. */
 export function useOverdue(today: string | null): Item[] | undefined {
   const { db } = useSync();
   const { weekStart } = usePrefs();
   return useLiveQuery(async () => {
     if (!today) return [];
     const ranges = (["day", "week", "month"] as const).map((s) =>
-      db.items.where("[plan_scope+plan_date]").between([s, ""], [s, periodOf(s, today, weekStart)], true, false).filter((i) => isLive(i) && isOpen(i) && !i.routine_id).toArray(), // missed routine days don't pile up
+      db.items.where("[plan_scope+plan_date]").between([s, ""], [s, periodOf(s, today, weekStart)], true, false).filter((i) => isLive(i) && isOpen(i) && !i.routine_id).toArray(),
     );
-    return (await Promise.all(ranges)).flat().sort((a, b) => (a.plan_date! < b.plan_date! ? -1 : a.plan_date! > b.plan_date! ? 1 : bySortKey(a, b)));
+    const late = (await Promise.all(ranges)).flat();
+    const parents = await db.items.bulkGet(late.flatMap((i) => i.parent_id ?? []));
+    const blocks = new Set(parents.flatMap((p) => (p && isLive(p) ? p.id : [])));
+    return late.filter((i) => !i.parent_id || !blocks.has(i.parent_id)).sort((a, b) => (a.plan_date! < b.plan_date! ? -1 : a.plan_date! > b.plan_date! ? 1 : bySortKey(a, b)));
   }, [db, today, weekStart]);
 }
 
-/** Unplanned and in no goal (goal tasks live on their goal). ponytail: a filtered scan (IndexedDB can't
+/** Unplanned and in no goal (goal tasks live on their goal, blocks of a plan
+    in their phase). ponytail: a filtered scan (IndexedDB can't
     index nulls); fine to tens of thousands of rows. */
 export function useInbox(): Item[] | undefined {
   const { db } = useSync();
   return useLiveQuery(
-    async () => (await db.items.filter((i) => isLive(i) && !i.plan_scope && !i.goal_id).toArray()).sort(bySortKey),
+    async () => (await db.items.filter((i) => isLive(i) && !i.plan_scope && !i.goal_id && !i.phase_id).toArray()).sort(bySortKey),
     [db],
   );
 }
@@ -51,7 +57,7 @@ export function useInbox(): Item[] | undefined {
 export function useGoalBacklog(): Item[] | undefined {
   const { db } = useSync();
   return useLiveQuery(
-    async () => (await db.items.filter((i) => isLive(i) && isOpen(i) && !i.plan_scope && !!i.goal_id).toArray()).sort(bySortKey),
+    async () => (await db.items.filter((i) => isLive(i) && isOpen(i) && !i.plan_scope && !!i.goal_id && !i.phase_id).toArray()).sort(bySortKey),
     [db],
   );
 }
@@ -62,8 +68,8 @@ async function lastKey(db: LocalDb, p: Place, goalId: string | null = null): Pro
   const rows = p.plan_scope
     ? await planned(db, p.plan_scope, p.plan_date!, p.plan_date!)
     : goalId
-    ? await db.items.where("goal_id").equals(goalId).filter((i) => isLive(i) && !i.plan_scope).toArray()
-    : await db.items.filter((i) => isLive(i) && !i.plan_scope && !i.goal_id).toArray();
+    ? await db.items.where("goal_id").equals(goalId).filter((i) => isLive(i) && !i.plan_scope && !i.phase_id).toArray()
+    : await db.items.filter((i) => isLive(i) && !i.plan_scope && !i.goal_id && !i.phase_id).toArray();
   return rows.reduce<string | null>((max, r) => (max === null || r.sort_key > max ? r.sort_key : max), null);
 }
 
@@ -79,6 +85,7 @@ export function useItemActions() {
         const { title } = parsed;
         const priority = picked || parsed.priority;
         await m.insert("items", {
+          ...ITEM_PLAN_DEFAULTS,
           title: title.slice(0, 500),
           notes: "",
           status,
@@ -105,13 +112,17 @@ export function useItemActions() {
         const done = item.status !== "done";
         return m.update("items", item.id, { status: done ? "done" : "todo", done_at: done ? new Date().toISOString() : null });
       },
-      /** Plan for a place (or unplan with INBOX); lands at the end of that list. */
+      /** Plan for a place (or unplan with INBOX); lands at the end of that
+          list. Not a block: it has its own dates, and the server refuses a
+          block with a plan, which would undo the whole row here. */
       async plan(item: Item, place: Place) {
+        if (item.phase_id) return;
         if (item.plan_scope === place.plan_scope && item.plan_date === place.plan_date) return;
         await m.update("items", item.id, { ...place, sort_key: keyBetween(await lastKey(db, place), null) });
       },
       /** Drop between two neighbours (their sort keys) in a place's list. */
       move(item: Item, place: Place, prev: string | null, next: string | null) {
+        if (item.phase_id) return;
         return m.update("items", item.id, { ...place, sort_key: keyBetween(prev, next) });
       },
       /** A new position within the same list (keyboard reorder). */

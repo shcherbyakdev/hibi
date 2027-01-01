@@ -15,7 +15,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TONES, toneClass, type ToneKey } from "@/lib/tone";
 import { AddNamed, InlineName } from "@/components/shared/inline-name";
-import { DayPicker } from "@/features/routines/components/day-picker";
+import { DraftTextarea } from "@/components/shared/draft-textarea";
+import { Schedule } from "@/features/routines/components/schedule";
 import { useGoalRoutines, useRoutineActions } from "@/features/routines/use-routines";
 import { GroupHeader } from "@/features/planner/components/planner-board";
 import { ItemCard, ItemRow } from "@/features/items/components/item-row";
@@ -27,6 +28,9 @@ import type { GoalLayout } from "@/db/enums";
 import { QuickAdd } from "@/features/items/components/quick-add";
 import { dayCounts, laneMove, lanes, LANES, openSteps, weekCount, type Lane } from "../model";
 import { usePrefs } from "@/lib/prefs";
+import { isCheckpoint, plural } from "@/features/plan/model";
+import { usePlan } from "@/features/plan/use-plan";
+import { PlanView } from "@/features/plan/components/plan-view";
 import { useGoal, useGoalActions, useGoalItems } from "../use-goals";
 import { ContributionGrid } from "./contribution-grid";
 import { GoalStats } from "./goals-page";
@@ -47,19 +51,33 @@ export function GoalView({ id }: { id: string }) {
   const done = items.filter((i) => i.done_at).sort((a, b) => (a.done_at! < b.done_at! ? 1 : -1)).slice(0, RECENT);
 
   const board = goal.layout === "board";
+  const header = (
+    <PageActions>
+      <LayoutSwitch goal={goal} />
+      <GoalMenu goal={goal} taskCount={items.filter((i) => !i.phase_id).length} />
+    </PageActions>
+  );
+  const name = (
+    <h2 className="flex items-center gap-2 text-[22px] font-normal tracking-[-0.03em]">
+      <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[1px] bg-current", toneClass(goal))} />
+      <InlineName value={goal.name} label="goal" maxLength={120} onSave={(n) => actions.edit(goal, { name: n })} />
+    </h2>
+  );
+
+  if (goal.layout === "graph" || goal.layout === "timeline")
+    return (
+      <>
+        {header}
+        <PlanView key={goal.id} goal={goal} layout={goal.layout} today={today} name={name} />
+      </>
+    );
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <PageActions>
-        <LayoutSwitch goal={goal} />
-        <GoalMenu goal={goal} taskCount={items.length} />
-      </PageActions>
+      {header}
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
         <div className="flex flex-col gap-1 px-3">
-          <h2 className="flex items-center gap-2 text-[22px] font-normal tracking-[-0.03em]">
-            <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[1px] bg-current", toneClass(goal))} />
-            <InlineName value={goal.name} label="goal" maxLength={120} onSave={(n) => actions.edit(goal, { name: n })} />
-          </h2>
+          {name}
           <GoalStats goal={goal} counts={counts} today={today} />
         </div>
 
@@ -69,7 +87,16 @@ export function GoalView({ id }: { id: string }) {
           <ContributionGrid counts={counts} today={today} weeks={53} tone={toneClass(goal)} />
         </div>
 
-        <Notes key={goal.id} goal={goal} />
+        <DraftTextarea
+          key={goal.id}
+          value={goal.notes}
+          onSave={(notes) => void actions.edit(goal, { notes })}
+          label="Goal notes"
+          maxLength={20000}
+          rows={2}
+          placeholder="Why this matters"
+          className="px-3 text-[14px]"
+        />
 
         <QuickAdd place={{ plan_scope: "day", plan_date: today }} goalId={goal.id} placeholder="Add a step for today" className="h-11 gap-3 px-3 text-[14px]" />
 
@@ -85,15 +112,22 @@ export function GoalView({ id }: { id: string }) {
 const LAYOUTS: Array<[GoalLayout, string]> = [
   ["list", "List"],
   ["board", "Board"],
+  ["graph", "Graph"],
+  ["timeline", "Timeline"],
 ];
 
-/** List / Board, saved on the goal (every device opens it the same way). */
+/** List, board, or its plan as a graph or timeline; saved on the goal (every device opens it the same way). */
 function LayoutSwitch({ goal }: { goal: Goal }) {
   const actions = useGoalActions();
+  // On a phone the switch scrolls: keep the chosen one in sight.
+  const nav = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    void nav.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [goal.layout]);
   return (
-    <div role="group" aria-label="Layout" className={SEGMENTED_NAV_CLASS}>
+    <div ref={nav} role="group" aria-label="Layout" className={SEGMENTED_NAV_CLASS}>
       {LAYOUTS.map(([value, name]) => (
-        <button key={value} type="button" aria-pressed={goal.layout === value} onClick={() => actions.edit(goal, { layout: value })} className={segmentedItemClass(goal.layout === value)}>
+        <button key={value} type="button" aria-pressed={goal.layout === value} onClick={() => actions.edit(goal, { layout: value })} className={segmentedItemClass(goal.layout === value, "max-sm:px-2")}>
           {name}
         </button>
       ))}
@@ -177,7 +211,7 @@ function WeeklyAim({ goal, done }: { goal: Goal; done: number }) {
   );
 }
 
-/** Steps that come back on their own; each due day's copy lands in Today. */
+/** Steps that come back on their own; each copy lands in Today. */
 function Routines({ goalId }: { goalId: string }) {
   const routines = useGoalRoutines(goalId);
   const actions = useRoutineActions();
@@ -190,7 +224,7 @@ function Routines({ goalId }: { goalId: string }) {
       {routines.map((r) => (
         <div key={r.id} className="group/routine flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-[14px]">
           <InlineName value={r.title} label="routine" maxLength={500} onSave={(t) => actions.rename(r, t)} className="min-w-0 flex-1" />
-          <DayPicker days={r.days} onChange={(d) => actions.setDays(r, d)} label={`Days for ${r.title}`} />
+          <Schedule routine={r} label={`How often: ${r.title}`} onPick={(c) => actions.setCadence(r, c)} />
           <Button variant="ghost" size="icon-sm" aria-label={`Delete routine ${r.title}`} onClick={() => actions.remove(r)} className="text-subtle">
             <X />
           </Button>
@@ -214,49 +248,13 @@ function TaskList({ title, items, today }: { title: string; items: Item[]; today
   );
 }
 
-/** Why this goal matters. Saves as you pause typing, on blur and on
-    leaving the page. While not being edited it shows the synced value, so
-    an edit from another device appears (and isn't overwritten by a blur). */
-function Notes({ goal }: { goal: Goal }) {
-  const actions = useGoalActions();
-  const [draft, setDraft] = React.useState<string | null>(null); // null = not editing
-  const latest = React.useRef({ goal, draft });
-  React.useEffect(() => {
-    latest.current = { goal, draft };
-    if (draft === null || draft === goal.notes) return;
-    const t = setTimeout(() => void actions.edit(goal, { notes: draft }), 600);
-    return () => clearTimeout(t);
-  }, [draft, goal, actions]);
-  // Unmount: flush the last keystrokes.
-  React.useEffect(
-    () => () => {
-      const { goal, draft } = latest.current;
-      if (draft !== null && draft !== goal.notes) void actions.edit(goal, { notes: draft });
-    },
-    [actions],
-  );
-  return (
-    <textarea
-      value={draft ?? goal.notes}
-      maxLength={20000}
-      rows={2}
-      placeholder="Why this matters"
-      aria-label="Goal notes"
-      onFocus={() => setDraft(goal.notes)}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        if (draft !== null && draft !== goal.notes) void actions.edit(goal, { notes: draft });
-        setDraft(null);
-      }}
-      className="placeholder:text-subtle field-sizing-content resize-none bg-transparent px-3 text-[14px] outline-none"
-    />
-  );
-}
-
 function GoalMenu({ goal, taskCount }: { goal: Goal; taskCount: number }) {
   const actions = useGoalActions();
   const router = useRouter();
+  const plan = usePlan(goal.id)?.plan;
   const [confirming, setConfirming] = React.useState(false);
+  const blocks = plan?.phases.flatMap((p) => p.blocks).filter((b) => !isCheckpoint(b)).length ?? 0;
+  const gone = plan?.phases.length ? ` Its plan (${plural(plan.phases.length, "phase")}, ${plural(blocks, "block")}) is deleted too.` : "";
   return (
     <>
       <DropdownMenu>
@@ -287,7 +285,8 @@ function GoalMenu({ goal, taskCount }: { goal: Goal; taskCount: number }) {
           <DialogHeader>
             <DialogTitle>Delete “{goal.name}”?</DialogTitle>
             <DialogDescription>
-              {taskCount ? `Its ${taskCount} task${taskCount === 1 ? "" : "s"} will stay, no longer linked to a goal. Its routines stop and its progress grid is lost.` : "The goal and its routines will be deleted."}
+              {taskCount ? `Its ${plural(taskCount, "task")} will stay, no longer linked to a goal. Its routines stop and its progress grid is lost.` : "The goal and its routines will be deleted."}
+              {gone}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -9,14 +9,14 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 export function MobileNav({ userEmail }: { userEmail: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet side="left" open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label="Open navigation"
         className="text-muted-foreground hover:text-foreground -ml-1 flex size-8 items-center justify-center rounded-md md:hidden"
       >
         <HugeiconsIcon icon={Menu01Icon} size={20} />
       </SheetTrigger>
-      <SheetContent side="left" className="bg-sidebar text-sidebar-foreground flex w-[260px] flex-col p-0">
+      <SheetContent className="bg-sidebar text-sidebar-foreground w-[260px]">
         <SheetTitle className="sr-only">Navigation</SheetTitle>
         <SidebarBody userEmail={userEmail} onNavigate={() => setOpen(false)} />
       </SheetContent>

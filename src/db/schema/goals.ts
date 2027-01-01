@@ -16,7 +16,8 @@ export const goals = pgTable(
     // Days a week to work on it.
     weeklyTarget: smallint("weekly_target").notNull().default(5),
     sortKey: text("sort_key").notNull(),
-    // How the goal page shows its tasks: a list, or To do / Doing / Done.
+    // How the goal page shows it: its tasks as a list or To do / Doing / Done,
+    // its plan as a graph or a timeline.
     layout: text("layout", { enum: GOAL_LAYOUTS }).notNull().default("list"),
   },
   (t) => [
@@ -26,6 +27,6 @@ export const goals = pgTable(
     check("goals_name_len", sql`char_length(${t.name}) between 1 and 120`),
     check("goals_notes_len", sql`char_length(${t.notes}) <= 20000`),
     check("goals_weekly_target_range", sql`${t.weeklyTarget} between 1 and 7`),
-    check("goals_layout_valid", sql`${t.layout} in ('list', 'board')`),
+    check("goals_layout_valid", sql`${t.layout} in ('list', 'board', 'graph', 'timeline')`),
   ],
 );

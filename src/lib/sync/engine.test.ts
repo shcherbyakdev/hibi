@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { waitFor } from "@/test/supabase";
-import { LocalDb } from "./db";
+import { ITEM_PLAN_DEFAULTS, LocalDb } from "./db";
 import { createSyncEngine, type Rejection, type SyncEngine } from "./engine";
 import { createMemoryServer } from "./memory-transport";
 import { createMutations } from "./mutate";
@@ -10,7 +10,7 @@ import { createMutations } from "./mutate";
 // Postgres. The same engine runs on Supabase in engine.integration.test.ts.
 const USER = "00000000-0000-4000-8000-000000000001";
 const newItem = (title: string) => ({
-  title, notes: "", status: "todo" as const, priority: 0, plan_scope: null, plan_date: null,
+  ...ITEM_PLAN_DEFAULTS, title, notes: "", status: "todo" as const, priority: 0, plan_scope: null, plan_date: null,
   goal_id: null, routine_id: null, sort_key: "a0", done_at: null,
 });
 
@@ -41,6 +41,47 @@ describe("sync engine (memory transport)", () => {
     engine.sync();
     await waitFor(async () => engine.getPhase() === "idle" && (await db.outbox.count()) === 0);
     expect(server.rows("items").map((r) => r.id)).toEqual([id]);
+  });
+
+  it("pushes blocks before their steps, however they were queued", async () => {
+    const server = createMemoryServer({
+      refuse: (table, row, batch) =>
+        table === "items" && row.parent_id && ![...server.rows("items"), ...batch].some((r) => r.id === row.parent_id)
+          ? { code: "23503", message: "items_parent_owner_fk" }
+          : null,
+    });
+    const db = new LocalDb(`unit-${crypto.randomUUID()}`);
+    const rejected: Rejection[] = [];
+    const engine = createSyncEngine({ db, transport: server.transport(), onReject: (r) => rejected.push(r) });
+    engines.push(engine);
+    // More steps than fit one page, all queued before their block.
+    const quiet = createMutations(db, USER, () => {});
+    const block = crypto.randomUUID();
+    await db.transaction("rw", db.items, db.outbox, async () => {
+      for (let i = 0; i < 501; i++) await quiet.insert("items", { ...newItem(`Step ${i}`), parent_id: block });
+      await quiet.insert("items", { ...newItem("Block"), id: block });
+    });
+    engine.start();
+    await waitFor(async () => engine.getPhase() === "idle" && (await db.outbox.count()) === 0);
+    expect(rejected).toEqual([]);
+    expect(server.rows("items").length).toBe(502);
+  });
+
+  it("isn't pulled into a transaction that groups several writes", async () => {
+    const { server, db, engine, m } = setup();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const phases: string[] = [];
+    engine.subscribe(() => phases.push(engine.getPhase()));
+    // Goals and the cursors (meta) aren't part of it, as when a plan is pasted.
+    await db.transaction("rw", db.items, db.outbox, async () => {
+      for (let i = 0; i < 5; i++) await m.insert("items", newItem(`Block ${i}`));
+    });
+    await waitFor(() => server.rows("items").length === 5);
+    await waitFor(async () => engine.getPhase() === "idle" && (await db.outbox.count()) === 0);
+    const errors = logged.mock.calls;
+    logged.mockRestore();
+    expect(errors).toEqual([]);
+    expect(phases).not.toContain("offline");
   });
 
   it("rejects only the bad row", async () => {

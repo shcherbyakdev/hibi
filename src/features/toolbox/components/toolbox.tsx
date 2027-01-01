@@ -12,6 +12,8 @@ import { isOpen } from "@/features/items/model";
 import { useItemActions, usePlanned } from "@/features/items/use-items";
 import { useItemSheet } from "@/features/items/components/item-sheet";
 import { addDays, fromISODate } from "@/features/planner/periods";
+import { isCheckpoint } from "@/features/plan/model";
+import { useDayPlan } from "@/features/plan/use-plan";
 import { clock, FOCUS_GOAL_SECONDS, focusSeconds, POMODORO_SECONDS, pomodorosDone, sessionSeconds } from "@/features/time/model";
 import { useNow, useTimer } from "@/features/time/use-timer";
 import { useToolbox } from "../use-toolbox";
@@ -25,7 +27,7 @@ const card = "bg-background rounded-md border";
 /** Local midnight of an ISO date, as epoch ms. */
 const midnight = (iso: string) => fromISODate(iso).setHours(0, 0, 0, 0);
 
-/* The toolbox card: today's tasks to focus on, the running pomodoro, and
+/* The toolbox card: today's blocks and tasks to focus on, the running pomodoro, and
    today's focus time. A view over useTimer() — it never keeps timer state of
    its own, so it can't disagree with the top bar. Placement is the host's. */
 export function Toolbox({ dragHandleProps }: { dragHandleProps?: React.HTMLAttributes<HTMLElement> }) {
@@ -67,7 +69,10 @@ export function Toolbox({ dragHandleProps }: { dragHandleProps?: React.HTMLAttri
 }
 
 function TodayTasks({ today, day, now }: { today: string; day: readonly [number, number]; now: number }) {
-  const items = usePlanned("day", today)?.filter(isOpen);
+  const planned = usePlanned("day", today);
+  const plan = useDayPlan(today, today);
+  const blocks = plan?.blocks.map((e) => e.block).filter((b) => isOpen(b) && !isCheckpoint(b));
+  const items = planned && blocks && [...blocks, ...planned.filter(isOpen)];
   const actions = useItemActions();
   const [adding, setAdding] = React.useState(false);
   const [text, setText] = React.useState("");

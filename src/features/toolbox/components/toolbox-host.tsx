@@ -3,6 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { PanelRight } from "lucide-react";
+import { useMd } from "@/lib/use-md";
 import { cn } from "@/lib/utils";
 import { clamp } from "../placement";
 import { useToolbox } from "../use-toolbox";
@@ -10,19 +11,10 @@ import { Toolbox } from "./toolbox";
 
 const WIDTH = 320;
 
-// md breakpoint (48rem). Docked needs the room; below it docked floats.
-const MD = "(min-width: 48rem)";
-const subscribeMd = (cb: () => void) => {
-  const q = window.matchMedia(MD);
-  q.addEventListener("change", cb);
-  return () => q.removeEventListener("change", cb);
-};
-const useWide = () => React.useSyncExternalStore(subscribeMd, () => window.matchMedia(MD).matches, () => true);
-
 /** The docked toolbox: a column right of the content panel, on the sidebar ground. */
 export function ToolboxDock() {
   const { mode } = useToolbox();
-  const wide = useWide();
+  const wide = useMd(); // docked needs the room; below it docked floats
   if (mode !== "docked" || !wide) return null;
   return (
     <aside aria-label="Toolbox" className="flex w-[320px] shrink-0 flex-col overflow-y-auto py-2 pr-2">
@@ -34,7 +26,7 @@ export function ToolboxDock() {
 /** The floating toolbox: a fixed card dragged by its header, kept on screen. */
 export function ToolboxFloat() {
   const { mode, x, y, moveTo, setMode } = useToolbox();
-  const wide = useWide();
+  const wide = useMd(); // docked needs the room; below it docked floats
   const ref = React.useRef<HTMLDivElement>(null);
   const drag = React.useRef<{ dx: number; dy: number } | null>(null);
   const [pos, setPos] = React.useState<{ x: number; y: number } | null>(null);
