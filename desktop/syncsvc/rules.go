@@ -34,8 +34,9 @@ func refuse(code, format string, args ...any) *RowError {
 // tables lists the synced tables in FK order with their parent references.
 var tables = map[string][]fk{
 	"goals":        nil,
+	"phases":       {{"goal_id", "goals", true}},
 	"routines":     {{"goal_id", "goals", false}},
-	"items":        {{"goal_id", "goals", false}, {"routine_id", "routines", false}},
+	"items":        {{"goal_id", "goals", false}, {"routine_id", "routines", false}, {"phase_id", "phases", false}, {"parent_id", "items", false}},
 	"time_entries": {{"item_id", "items", true}},
 }
 
@@ -50,11 +51,15 @@ func withDefaults(table string, r Row) Row {
 	switch table {
 	case "goals":
 		out["notes"], out["icon"], out["weekly_target"], out["layout"] = "", nil, float64(5), "list"
+	case "phases":
+		out["result"], out["kind"] = "", "main"
 	case "routines":
 		out["priority"], out["goal_id"], out["days"] = float64(0), nil, float64(127)
+		out["cadence"], out["starts_on"], out["sources"] = "day", nil, ""
 	case "items":
 		out["notes"], out["status"], out["priority"] = "", "todo", float64(0)
 		out["plan_scope"], out["plan_date"], out["goal_id"], out["routine_id"], out["done_at"] = nil, nil, nil, nil, nil
+		out["phase_id"], out["starts_on"], out["ends_on"], out["parent_id"], out["sources"] = nil, nil, nil, nil, ""
 	case "time_entries":
 		out["ended_at"], out["planned_seconds"] = nil, nil
 	}
@@ -69,6 +74,8 @@ func validate(table string, r Row) *RowError {
 	switch table {
 	case "goals":
 		required = []string{"id", "updated_at", "name", "sort_key"}
+	case "phases":
+		required = []string{"id", "updated_at", "goal_id", "name"}
 	case "routines":
 		required = []string{"id", "updated_at", "title"}
 	case "items":
@@ -90,11 +97,17 @@ func validate(table string, r Row) *RowError {
 		c.length("name", 1, 120)
 		c.length("notes", 0, 20000)
 		c.intRange("weekly_target", 1, 7)
-		c.oneOf("layout", "list", "board")
+		c.oneOf("layout", "list", "board", "graph", "timeline")
+	case "phases":
+		c.length("name", 1, 120)
+		c.length("result", 0, 2000)
+		c.oneOf("kind", "main", "parallel", "optional")
 	case "routines":
 		c.length("title", 1, 500)
 		c.intRange("priority", 0, 4)
 		c.intRange("days", 1, 127)
+		c.oneOf("cadence", "day", "week")
+		c.length("sources", 0, 20000)
 	case "items":
 		c.length("title", 1, 500)
 		c.length("notes", 0, 20000)
@@ -108,6 +121,19 @@ func validate(table string, r Row) *RowError {
 		}
 		if d, ok := r["plan_date"].(string); ok && r["plan_scope"] == "month" && !strings.HasSuffix(d, "-01") {
 			c.fail("23514", "items_plan_month_aligned")
+		}
+		c.length("sources", 0, 20000)
+		if (r["phase_id"] == nil) != (r["ends_on"] == nil) {
+			c.fail("23514", "items_block_dates")
+		}
+		if start, ok := r["starts_on"].(string); ok {
+			// YYYY-MM-DD: text order is date order.
+			if end, ok := r["ends_on"].(string); !ok || start > end {
+				c.fail("23514", "items_dates_order")
+			}
+		}
+		if r["phase_id"] != nil && (r["plan_scope"] != nil || r["parent_id"] != nil) {
+			c.fail("23514", "items_block_unplanned")
 		}
 	case "time_entries":
 		if r["ended_at"] != nil {

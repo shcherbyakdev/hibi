@@ -147,6 +147,40 @@ describe("routines", () => {
   });
 });
 
+describe("phases", () => {
+  const goal = () => ({ id: randomUUID(), name: "Learn to sail", sort_key: "a0", updated_at: new Date().toISOString() });
+
+  it("are owner-only and stamped like every synced table", async () => {
+    const g = goal();
+    await a.client.from("goals").insert(g);
+    const phase = { id: randomUUID(), goal_id: g.id, name: "Basics", synced_at: "2000-01-01T00:00:00Z" };
+    const ins = await a.client.from("phases").insert(phase).select("user_id, kind, result, synced_at").single();
+    expect(ins.error).toBeNull();
+    expect(ins.data).toMatchObject({ user_id: a.id, kind: "main", result: "" });
+    expect(new Date(ins.data!.synced_at).getFullYear()).toBeGreaterThan(2000);
+    expect((await b.client.from("phases").select("id").eq("id", phase.id)).data).toEqual([]);
+    expect((await b.client.from("phases").update({ name: "hijacked" }).eq("id", phase.id).select("id")).data).toEqual([]);
+    expect((await b.client.from("phases").delete().eq("id", phase.id).select("id")).data).toEqual([]);
+    expect((await anonClient().from("phases").select("id").eq("id", phase.id)).data ?? []).toEqual([]);
+  });
+
+  it("go with their goal, with their blocks; a block's step stays", async () => {
+    const g = goal();
+    const phase = { id: randomUUID(), goal_id: g.id, name: "Basics" };
+    const block = item({ goal_id: g.id, phase_id: phase.id, starts_on: "2027-03-01", ends_on: "2027-03-14" });
+    const step = item({ goal_id: g.id, parent_id: block.id });
+    expect((await a.client.from("goals").insert(g)).error).toBeNull();
+    expect((await a.client.from("phases").insert(phase)).error).toBeNull();
+    expect((await a.client.from("items").insert([block, step])).error).toBeNull();
+
+    expect((await adminClient().from("goals").delete().eq("id", g.id)).error).toBeNull();
+    expect((await a.client.from("phases").select("id").eq("id", phase.id)).data).toEqual([]);
+    expect((await a.client.from("items").select("id").eq("id", block.id)).data).toEqual([]);
+    const left = await a.client.from("items").select("goal_id, parent_id, user_id").eq("id", step.id).single();
+    expect(left.data).toEqual({ goal_id: null, parent_id: null, user_id: a.id });
+  });
+});
+
 describe("constraints", () => {
   it("requires plan_scope and plan_date together", async () => {
     const res = await a.client.from("items").insert(item({ plan_scope: "day" }));

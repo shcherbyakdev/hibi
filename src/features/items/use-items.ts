@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { ItemStatus, PlanScope } from "@/db/enums";
-import type { Item, LocalDb } from "@/lib/sync/db";
+import { ITEM_PLAN_DEFAULTS, type Item, type LocalDb } from "@/lib/sync/db";
 import { useSync } from "@/lib/sync/provider";
 import { usePrefs } from "@/lib/prefs";
 import { toast } from "sonner";
@@ -79,6 +79,7 @@ export function useItemActions() {
         const { title } = parsed;
         const priority = picked || parsed.priority;
         await m.insert("items", {
+          ...ITEM_PLAN_DEFAULTS,
           title: title.slice(0, 500),
           notes: "",
           status,

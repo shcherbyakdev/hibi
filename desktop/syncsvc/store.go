@@ -48,6 +48,13 @@ var migrations = []string{
 	 CREATE INDEX items_pull ON items (synced_at, id);
 	 CREATE INDEX time_entries_pull ON time_entries (synced_at, id);
 	 CREATE TABLE prefs (id INTEGER PRIMARY KEY CHECK (id = 1), updated_at TEXT NOT NULL, row TEXT NOT NULL);`,
+	// Goal plans. Saved rows are JSON and get their defaults on write only, so
+	// the new keys are filled in here (json_insert never overwrites one).
+	// synced_at stays: windows fill their own copies (Dexie v7).
+	`CREATE TABLE phases (id TEXT PRIMARY KEY, updated_at TEXT NOT NULL, synced_at TEXT NOT NULL, row TEXT NOT NULL);
+	 CREATE INDEX phases_pull ON phases (synced_at, id);
+	 UPDATE items SET row = json_insert(row, '$.phase_id', null, '$.starts_on', null, '$.ends_on', null, '$.parent_id', null, '$.sources', '');
+	 UPDATE routines SET row = json_insert(row, '$.cadence', 'day', '$.starts_on', null, '$.sources', '');`,
 }
 
 // Open opens (creating if needed) and migrates the database at path.

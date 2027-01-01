@@ -21,16 +21,27 @@ export type ContractSetup = () => Promise<{
 /** One rule per table plus the FKs, with the Postgres code every
     enforcing server must answer. A schema change touches Postgres,
     desktop/syncsvc/rules.go and this list (AGENTS.md). */
-const REFUSALS: Array<{ name: string; table: SyncedTable; over: Record<string, unknown>; code: string; withItem?: boolean }> = [
+const REFUSALS: Array<{ name: string; table: SyncedTable; over: Record<string, unknown>; code: string; withItem?: boolean; withGoal?: boolean }> = [
   { name: "goal with an empty name", table: "goals", over: { name: "" }, code: "23514" },
   { name: "goal aiming for 9 days a week", table: "goals", over: { weekly_target: 9 }, code: "23514" },
   { name: "goal with an unknown layout", table: "goals", over: { layout: "kanban" }, code: "23514" },
+  { name: "phase with an empty name", table: "phases", over: { name: "" }, code: "23514", withGoal: true },
+  { name: "phase with an unknown kind", table: "phases", over: { kind: "side" }, code: "23514", withGoal: true },
+  { name: "phase with a 2001-character result", table: "phases", over: { result: "x".repeat(2001) }, code: "23514", withGoal: true },
+  { name: "phase with a missing goal", table: "phases", over: { goal_id: crypto.randomUUID() }, code: "23503" },
+  { name: "routine with an unknown cadence", table: "routines", over: { cadence: "month" }, code: "23514" },
+  { name: "routine with 20001 characters of sources", table: "routines", over: { sources: "x".repeat(20001) }, code: "23514" },
   { name: "routine on no days", table: "routines", over: { days: 0 }, code: "23514" },
   { name: "routine with a missing goal", table: "routines", over: { goal_id: crypto.randomUUID() }, code: "23503" },
   { name: "item with an unknown status", table: "items", over: { status: "maybe" }, code: "23514" },
   { name: "item planned for a month mid-month", table: "items", over: { plan_scope: "month", plan_date: "2026-11-15" }, code: "23514" },
   { name: "item with a scope but no date", table: "items", over: { plan_scope: "day" }, code: "23514" },
   { name: "item with a missing goal", table: "items", over: { goal_id: crypto.randomUUID() }, code: "23503" },
+  { name: "item with a missing phase", table: "items", over: { phase_id: crypto.randomUUID(), ends_on: "2027-03-14" }, code: "23503" },
+  { name: "item with a missing parent", table: "items", over: { parent_id: crypto.randomUUID() }, code: "23503" },
+  { name: "item with an end date but no phase", table: "items", over: { ends_on: "2027-03-14" }, code: "23514" },
+  { name: "item with a start date but no end", table: "items", over: { starts_on: "2027-03-01" }, code: "23514" },
+  { name: "item with 20001 characters of sources", table: "items", over: { sources: "x".repeat(20001) }, code: "23514" },
   { name: "time entry with a missing item", table: "time_entries", over: { item_id: crypto.randomUUID() }, code: "23503" },
   { name: "time entry ending before it starts", table: "time_entries", over: { ended_at: "2026-11-15T09:00:00Z" }, code: "23514", withItem: true },
   { name: "time entry of 10 seconds planned", table: "time_entries", over: { planned_seconds: 10 }, code: "23514", withItem: true },
@@ -38,15 +49,19 @@ const REFUSALS: Array<{ name: string; table: SyncedTable; over: Record<string, u
 
 /** Links between rows stay within one owner: Postgres composite FKs
     (id, user_id), the same check in rules.go/store.go. */
-const CROSS_OWNER: Array<{ name: string; child: SyncedTable; column: string; parent: SyncedTable }> = [
+const CROSS_OWNER: Array<{ name: string; child: SyncedTable; column: string; parent: SyncedTable; over?: Record<string, unknown> }> = [
   { name: "item on another owner's goal", child: "items", column: "goal_id", parent: "goals" },
   { name: "item on another owner's routine", child: "items", column: "routine_id", parent: "routines" },
   { name: "routine on another owner's goal", child: "routines", column: "goal_id", parent: "goals" },
+  { name: "phase on another owner's goal", child: "phases", column: "goal_id", parent: "goals" },
+  { name: "item in another owner's phase", child: "items", column: "phase_id", parent: "phases", over: { ends_on: "2027-03-14" } },
+  { name: "step of another owner's item", child: "items", column: "parent_id", parent: "items" },
   { name: "time entry on another owner's item", child: "time_entries", column: "item_id", parent: "items" },
 ];
 
 const VALID: Record<SyncedTable, Record<string, unknown>> = {
   goals: { name: "Goal", sort_key: "a0" },
+  phases: { name: "Phase" },
   routines: { title: "Stretch" },
   items: { title: "Task", sort_key: "a0" },
   time_entries: { started_at: "2026-11-15T10:00:00Z" },
@@ -139,7 +154,7 @@ export function describeTransportContract(name: string, setup: ContractSetup) {
       expect(changed).toBe(seen);
     });
 
-    it.each(REFUSALS)("refuses: $name ($code)", async ({ table, over, code, withItem }) => {
+    it.each(REFUSALS)("refuses: $name ($code)", async ({ table, over, code, withItem, withGoal }) => {
       const { a, refusals, newItem } = await setup();
       if (!refusals) return; // this server doesn't enforce the schema
       const now = new Date().toISOString();
@@ -150,25 +165,55 @@ export function describeTransportContract(name: string, setup: ContractSetup) {
         expect(await a.upsert("items", [it])).toBeNull();
         parent = { item_id: it.id };
       }
+      if (withGoal) {
+        const goal = row("goals", {});
+        expect(await a.upsert("goals", [goal])).toBeNull();
+        parent = { goal_id: goal.id };
+      }
       expect((await a.upsert(table, [row(table, { ...parent, ...over })]))?.code).toBe(code);
-      if (table === "time_entries" && !withItem) return;
+      if ((table === "time_entries" && !withItem) || (table === "phases" && !withGoal)) return;
       // …and the same row without the bad value is accepted.
       const ok = row(table, parent);
       expect(await a.upsert(table, [ok])).toBeNull();
     });
 
-    it.each(CROSS_OWNER)("refuses: $name (23503)", async ({ child, column, parent }) => {
+    it.each(CROSS_OWNER)("refuses: $name (23503)", async ({ child, column, parent, over }) => {
       const { a, refusals } = await setup();
       if (!refusals) return;
       const now = new Date().toISOString();
       const row = (t: SyncedTable, extra: Record<string, unknown>, o: Record<string, unknown> = {}): SyncRow => ({ id: crypto.randomUUID(), updated_at: now, synced_at: now, ...extra, ...VALID[t], ...o });
-      const theirs = row(parent, refusals.other.extra);
-      expect(await refusals.other.transport.upsert(parent, [theirs])).toBeNull();
-      expect((await a.upsert(child, [row(child, refusals.extra, { [column]: theirs.id })]))?.code).toBe("23503");
+      // A phase needs a goal of its own owner first.
+      const make = async (transport: SyncTransport, extra: Record<string, unknown>) => {
+        const goal = row("goals", extra);
+        if (parent === "phases") expect(await transport.upsert("goals", [goal])).toBeNull();
+        const made = row(parent, extra, parent === "phases" ? { goal_id: goal.id } : {});
+        expect(await transport.upsert(parent, [made])).toBeNull();
+        return made;
+      };
+      const theirs = await make(refusals.other.transport, refusals.other.extra);
+      expect((await a.upsert(child, [row(child, refusals.extra, { ...over, [column]: theirs.id })]))?.code).toBe("23503");
       // …while a link to a parent of your own is fine.
-      const mine = row(parent, refusals.extra);
-      expect(await a.upsert(parent, [mine])).toBeNull();
-      expect(await a.upsert(child, [row(child, refusals.extra, { [column]: mine.id })])).toBeNull();
+      const mine = await make(a, refusals.extra);
+      expect(await a.upsert(child, [row(child, refusals.extra, { ...over, [column]: mine.id })])).toBeNull();
+    });
+
+    it("refuses a block that ends before it starts, is planned, or has a parent (23514)", async () => {
+      const { a, refusals, newItem } = await setup();
+      if (!refusals) return;
+      const now = new Date().toISOString();
+      const row = (t: SyncedTable, o: Record<string, unknown>): SyncRow => ({ id: crypto.randomUUID(), updated_at: now, synced_at: now, ...refusals.extra, ...VALID[t], ...o });
+      const goal = row("goals", {});
+      const phase = row("phases", { goal_id: goal.id });
+      const other = newItem();
+      expect(await a.upsert("goals", [goal])).toBeNull();
+      expect(await a.upsert("phases", [phase])).toBeNull();
+      expect(await a.upsert("items", [other])).toBeNull();
+      const block = { phase_id: phase.id, starts_on: "2027-03-01", ends_on: "2027-03-14" };
+      for (const bad of [{ ends_on: "2027-02-28" }, { plan_scope: "day", plan_date: "2027-03-01" }, { parent_id: other.id }]) {
+        expect((await a.upsert("items", [row("items", { ...block, ...bad })]))?.code).toBe("23514");
+      }
+      expect(await a.upsert("items", [row("items", block)])).toBeNull();
+      expect(await a.upsert("items", [row("items", { ...block, starts_on: null })])).toBeNull(); // a checkpoint
     });
 
     it("hints other clients", async () => {

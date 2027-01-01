@@ -1,4 +1,4 @@
-import type { Item, LocalDb } from "@/lib/sync/db";
+import { ITEM_PLAN_DEFAULTS, ROUTINE_PLAN_DEFAULTS, type Item, type LocalDb } from "@/lib/sync/db";
 import type { Mutations } from "@/lib/sync/mutate";
 import { isLive, keyBetween } from "@/features/items/model";
 import { EVERY_DAY, GENERATED_STAMP, isDue, occurrenceId } from "./model";
@@ -21,6 +21,7 @@ export async function ensureToday(db: LocalDb, m: Mutations, today: string): Pro
     const wrote = await m.ensure(
       "items",
       {
+        ...ITEM_PLAN_DEFAULTS,
         id: await occurrenceId(r.id, today),
         title: r.title,
         notes: "",
@@ -55,7 +56,7 @@ async function lastTodayKey(db: LocalDb, today: string): Promise<string | null> 
     routine without its copy for the runner to fill in. */
 export function routineFromTask(db: LocalDb, m: Mutations, item: Item, today: string, days = EVERY_DAY): Promise<string> {
   return db.transaction("rw", db.routines, db.items, db.outbox, async () => {
-    const id = await m.insert("routines", { title: item.title, priority: item.priority, goal_id: item.goal_id, days });
+    const id = await m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, title: item.title, priority: item.priority, goal_id: item.goal_id, days });
     const onToday = item.plan_scope === "day" && item.plan_date === today;
     await m.update("items", item.id, onToday ? { routine_id: id } : { routine_id: id, plan_scope: "day", plan_date: today, sort_key: keyBetween(await lastTodayKey(db, today), null) });
     return id;

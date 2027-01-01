@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startGoSync } from "@/test/go-sync";
 import { TestEventSource } from "@/test/event-source";
 import { waitFor } from "@/test/supabase";
-import { LocalDb } from "./db";
+import { ITEM_PLAN_DEFAULTS, LocalDb } from "./db";
 import { createSyncEngine, type Rejection, type SyncEngine } from "./engine";
 import { createHttpTransport } from "./http-transport";
 import { createMutations, type Mutations } from "./mutate";
@@ -49,7 +49,7 @@ describe("engine over the desktop service", () => {
   };
   afterAll(() => devices.forEach((d) => d.engine.stop()));
   const newItem = (title: string) => ({
-    title, notes: "", status: "todo" as const, priority: 0, plan_scope: null, plan_date: null,
+    ...ITEM_PLAN_DEFAULTS, title, notes: "", status: "todo" as const, priority: 0, plan_scope: null, plan_date: null,
     goal_id: null, routine_id: null, sort_key: "a0", done_at: null,
   });
 

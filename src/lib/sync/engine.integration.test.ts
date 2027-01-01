@@ -3,7 +3,7 @@ import Dexie from "dexie";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createUser, signIn, waitFor, type TestUser } from "@/test/supabase";
-import { LocalDb } from "./db";
+import { ITEM_PLAN_DEFAULTS, LocalDb, ROUTINE_PLAN_DEFAULTS } from "./db";
 import { createSyncEngine, type Rejection, type SyncEngine } from "./engine";
 import { createMutations, type Mutations } from "./mutate";
 import { createSupabaseTransport } from "./supabase-transport";
@@ -32,7 +32,7 @@ async function device(name: string): Promise<Device> {
 }
 
 const newItem = (title: string) => ({
-  title, notes: "", status: "todo" as const, priority: 0, plan_scope: null, plan_date: null,
+  ...ITEM_PLAN_DEFAULTS, title, notes: "", status: "todo" as const, priority: 0, plan_scope: null, plan_date: null,
   goal_id: null, routine_id: null, sort_key: "a0", done_at: null,
 });
 
@@ -149,7 +149,7 @@ describe("sync engine", () => {
 
   describe("routines", () => {
     const today = toISODate(new Date());
-    const newRoutine = (title: string) => ({ title, priority: 0, goal_id: null, days: 127 });
+    const newRoutine = (title: string) => ({ ...ROUTINE_PLAN_DEFAULTS, title, priority: 0, goal_id: null, days: 127 });
     const copiesOf = async (d: Device, routineId: string) => (await d.db.items.where("routine_id").equals(routineId).toArray()).filter((i) => i.plan_date === today);
 
     it("makes today's copy once per device", async () => {

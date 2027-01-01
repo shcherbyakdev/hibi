@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import type { Item, Routine } from "@/lib/sync/db";
+import { ROUTINE_PLAN_DEFAULTS, type Item, type Routine } from "@/lib/sync/db";
 import { useSync } from "@/lib/sync/provider";
 import { isLive } from "@/features/items/model";
 import { EVERY_DAY } from "./model";
@@ -37,7 +37,7 @@ export function useRoutineActions() {
       async create(r: { title: string; priority?: number; goal_id?: string | null }, days = EVERY_DAY): Promise<string | null> {
         const title = titleOf(r.title);
         if (!title) return null;
-        return m.insert("routines", { title, priority: r.priority ?? 0, goal_id: r.goal_id ?? null, days });
+        return m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, title, priority: r.priority ?? 0, goal_id: r.goal_id ?? null, days });
       },
       setDays: (r: Routine, days: number) => (days === r.days ? undefined : m.update("routines", r.id, { days })),
       rename(r: Routine, title: string) {

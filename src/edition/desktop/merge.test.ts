@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, expect, it } from "vitest";
 import { waitFor } from "@/test/supabase";
-import { LocalDb } from "@/lib/sync/db";
+import { ITEM_PLAN_DEFAULTS, LocalDb } from "@/lib/sync/db";
 import { createSyncEngine, type SyncEngine } from "@/lib/sync/engine";
 import { createMemoryServer } from "@/lib/sync/memory-transport";
 import { createMutations } from "@/lib/sync/mutate";
@@ -10,7 +10,7 @@ import { mergeLocal } from "./merge";
 
 const ACCOUNT = "11111111-1111-4111-8111-111111111111";
 const item = (title: string, goal_id: string | null = null) => ({
-  title, notes: "", status: "todo" as const, priority: 0, plan_scope: null, plan_date: null,
+  ...ITEM_PLAN_DEFAULTS, title, notes: "", status: "todo" as const, priority: 0, plan_scope: null, plan_date: null,
   goal_id, routine_id: null, sort_key: "a0", done_at: null,
 });
 
