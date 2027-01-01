@@ -47,7 +47,7 @@ export function PlanView({ goal, layout, today, name }: { goal: Goal; layout: "g
           {line ? <p className="text-muted-foreground text-[13px]">{line}</p> : null}
         </div>
         {pushPreview(plan, 1, today).blocks ? (
-          <Button variant="outline" size="sm" onClick={() => setPushing(true)}>
+          <Button variant="outline" size="sm" className="pointer-coarse:h-11" onClick={() => setPushing(true)}>
             Push plan later
           </Button>
         ) : null}

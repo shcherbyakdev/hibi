@@ -119,8 +119,13 @@ const LAYOUTS: Array<[GoalLayout, string]> = [
 /** List, board, or its plan as a graph or timeline; saved on the goal (every device opens it the same way). */
 function LayoutSwitch({ goal }: { goal: Goal }) {
   const actions = useGoalActions();
+  // On a phone the switch scrolls: keep the chosen one in sight.
+  const nav = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    void nav.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [goal.layout]);
   return (
-    <div role="group" aria-label="Layout" className={SEGMENTED_NAV_CLASS}>
+    <div ref={nav} role="group" aria-label="Layout" className={SEGMENTED_NAV_CLASS}>
       {LAYOUTS.map(([value, name]) => (
         <button key={value} type="button" aria-pressed={goal.layout === value} onClick={() => actions.edit(goal, { layout: value })} className={segmentedItemClass(goal.layout === value, "max-sm:px-2")}>
           {name}
