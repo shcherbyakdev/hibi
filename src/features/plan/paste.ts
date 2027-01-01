@@ -11,7 +11,11 @@ export type Draft = {
 
 const KIND_RE = new RegExp(`^(.*?)\\s*\\((${PHASE_KINDS.join("|")})\\)$`, "i");
 const DATE = String.raw`(\d{4}-\d{2}-\d{2})(?!\d)`;
-const DATED_RE = new RegExp(`^${DATE}(?:\\s*(?:\\.\\.|[-–—])\\s*${DATE})?\\s*(.*)$`);
+const TO = String.raw`(?:\.{2,}|->|[…→–—-]|to\b)`;
+const DATED_RE = new RegExp(`^${DATE}(?:\\s*${TO}\\s*${DATE})?\\s*(.*)$`);
+/** What a second date that couldn't be read leaves at the start of the title:
+    an error, or a two-week block would quietly become a one-day checkpoint. */
+const HALF_RANGE_RE = new RegExp(String.raw`^(?:${TO}\s*\d|\.{2,}|->|[…→]|\d{1,4}[-./]\d{1,2}[-./]\d)`);
 const LIMITS = { name: 120, title: 500, result: 2000, notes: 20000, sources: 20000 };
 const NO_PHASE = 'Add a phase above it first, like "# Name"';
 
@@ -58,7 +62,7 @@ export function parsePlan(text: string, today: string): Draft {
     if (!dated && !habit) return "Can't read this line";
     const [, from, to, title] = dated ?? [null, undefined, undefined, rest];
     const dates: Dates = to ? { starts_on: from!, ends_on: to } : { starts_on: null, ends_on: from ?? today };
-    const error = (habit || phase ? null : NO_PHASE) ?? datesError(dates, today) ?? (title ? tooLong("title", title) : "Needs a title");
+    const error = (habit || phase ? null : NO_PHASE) ?? (from && !to && HALF_RANGE_RE.test(title!) ? "Write both dates like 2027-01-04..2027-01-17" : null) ?? datesError(dates, today) ?? (title ? tooLong("title", title) : "Needs a title");
     if (error) return error;
     if (habit) draft.habits.push({ title, starts_on: from ?? null, sources: "" });
     else phase!.blocks.push({ ...dates, title, notes: "", sources: "" });

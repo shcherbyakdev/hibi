@@ -29,7 +29,9 @@ export function InlineName({ value, onSave, maxLength, label, className }: { val
       onBlur={save}
       onKeyDown={(e) => {
         if (e.key === "Enter") save();
-        if (e.key === "Escape") setDraft(null);
+        if (e.key !== "Escape") return;
+        e.stopPropagation(); // the field's Escape, not the drawer's around it
+        setDraft(null);
       }}
       // Typing shows exactly what will be stored, even inside an uppercase label.
       className={cn("min-w-0 flex-1 bg-transparent outline-none", className, "normal-case")}
@@ -70,10 +72,10 @@ export function AddNamed({ label, onAdd, onClose, maxLength = 80, className }: {
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") submit(); // stays open for the next one
-        if (e.key === "Escape") {
-          setName("");
-          close();
-        }
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        setName("");
+        close();
       }}
       className={cn("bg-card placeholder:text-subtle h-8 rounded-lg border px-2 text-[13px] outline-none pointer-coarse:h-11 pointer-coarse:text-base focus-visible:ring-2 focus-visible:ring-ring/40", className)}
     />

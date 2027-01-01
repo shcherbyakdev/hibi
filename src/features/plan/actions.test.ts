@@ -130,6 +130,16 @@ describe("when life happens", () => {
 describe("pasting a plan", () => {
   const text = "# Basics\nResult: a trip\n2027-03-08..2027-03-14 Knots\n  Guide https://example.com\n  slowly\n2027-03-20 Test\n# Reading (parallel)\n* 2027-03-15 Long run\n  easy pace";
 
+  it("keeps the weekly habits a goal already has when its plan is pasted again", async () => {
+    const d = parsePlan("# A\n2027-03-08 X\n* Row\n* Swim", TODAY);
+    await plan.paste(goal.id, parsePlan("# A\n2027-03-08 X\n* Row", TODAY));
+    for (const p of await db.phases.toArray()) await m.remove("phases", p.id);
+    expect(await plan.paste(goal.id, d)).toBe(true);
+    expect((await db.routines.toArray()).map((r) => r.title).sort()).toEqual(["Row", "Swim"]);
+    for (const p of await db.phases.toArray()) await m.remove("phases", p.id);
+    expect(await plan.paste(goal.id, { ...d, phases: [] })).toBe(false); // nothing new
+  });
+
   it("writes phases, blocks, checkpoints and habits, linked", async () => {
     expect(await plan.paste(goal.id, parsePlan(text, TODAY))).toBe(true);
     const { phases, orphans } = await current();

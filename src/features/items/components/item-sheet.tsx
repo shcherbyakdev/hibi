@@ -92,7 +92,7 @@ function DetailForm({ item, today, onClose }: { item: Item; today: string; onClo
     actions.plan(item, scope ? { plan_scope: scope, plan_date: periodOf(scope, date || today, weekStart) } : INBOX);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-full flex-col">
       <div className="border-b px-5 py-4">
         <SheetTitle className="sr-only">Task details</SheetTitle>
         <textarea
@@ -147,7 +147,7 @@ function DetailForm({ item, today, onClose }: { item: Item; today: string; onClo
 
       <TimeSection item={item} />
 
-      <div className="flex min-h-0 flex-1 flex-col border-t px-5 py-4">
+      <div className="flex flex-1 flex-col border-t px-5 py-4">
         <textarea
           value={notes}
           maxLength={20000}

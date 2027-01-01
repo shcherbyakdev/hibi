@@ -99,17 +99,20 @@ export function createPlanActions(db: LocalDb, m: Mutations) {
     },
 
     /** Adds a parsed plan (paste.ts), all of it or nothing. False if it has
-        errors or nothing to add, or the goal has a plan already: a second
+        errors or nothing new to add, or the goal has a plan already: a second
         click finds the first one's phases. */
     paste: (goalId: string, d: Draft): Promise<boolean> =>
       inOne(async () => {
-        if (d.errors.length || !(d.phases.length || d.habits.length)) return false;
+        // Deleting a plan's phases leaves its habits, so pasting a corrected one finds them here.
+        const have = new Set((await db.routines.filter((r) => isLive(r) && r.goal_id === goalId && r.cadence === "week").toArray()).map((r) => r.title));
+        const habits = d.habits.filter((h) => !have.has(h.title));
+        if (d.errors.length || !(d.phases.length || habits.length)) return false;
         if ((await db.phases.where("goal_id").equals(goalId).toArray()).some(isLive)) return false;
         for (const { blocks, ...p } of d.phases) {
           const phase = { id: await m.insert("phases", { goal_id: goalId, ...p }), goal_id: goalId };
           for (const b of blocks) await m.insert("items", blockRow(phase, b));
         }
-        for (const h of d.habits) await m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, ...h, cadence: "week", days: WEEKLY_DAYS, priority: 0, goal_id: goalId });
+        for (const h of habits) await m.insert("routines", { ...ROUTINE_PLAN_DEFAULTS, ...h, cadence: "week", days: WEEKLY_DAYS, priority: 0, goal_id: goalId });
         return true;
       }),
 

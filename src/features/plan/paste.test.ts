@@ -46,7 +46,7 @@ describe("parsePlan", () => {
     expect(parsePlan(EXAMPLE.replaceAll("\n", "\r\n"), TODAY)).toEqual(plain);
     expect(parsePlan(EXAMPLE.replaceAll("\n  ", "\n\t"), TODAY)).toEqual(plain);
     expect(parsePlan(EXAMPLE.replaceAll(" ", "\u00a0"), TODAY)).toEqual(plain);
-    for (const dash of ["–", "—", " – ", " - ", " .. "]) expect(parsePlan(EXAMPLE.replace("..", dash), TODAY), dash).toEqual(plain);
+    for (const dash of ["–", "—", " – ", " - ", " .. ", "...", "…", " → ", "->", " to "]) expect(parsePlan(EXAMPLE.replace("..", dash), TODAY), dash).toEqual(plain);
   });
 
   it("takes the kind only from the three words", () => {
@@ -69,6 +69,12 @@ describe("parsePlan", () => {
     expect(errors("Result: x")[0].message).toBe('Add a phase above it first, like "# Name"');
     expect(errors("  x")[0].message).toBe("Nothing above to attach this to");
     expect(errors("# Work\n  x")[0].message).toBe("Nothing above to attach this to");
+  });
+
+  it("doesn't take a range it can't read for a checkpoint", () => {
+    const both = "Write both dates like 2027-01-04..2027-01-17";
+    for (const end of ["..2027-1-17", " to 2027-1-17", " 2027-01-17", " – 17.01.2027", " to 17 Jan", " - 17 Jan", "..", "… ", "..next week"]) expect(first(`2027-01-04${end} Indexes`)?.message, end).toBe(both);
+    for (const title of ["- Indexes", "to do: indexes", "24/7 rota", "3 mock talks", "2027 goals"]) expect(parsePlan(`# Work\n2027-01-04 ${title}`, TODAY).phases[0].blocks[0]?.title, title).toBe(title);
   });
 
   it("reports a bad line once, not the lines under it", () => {
